@@ -1094,15 +1094,25 @@ $('#file').onchange=async e=>{
   const user=location.hostname.split('.')[0],carpeta=location.pathname.split('/')[1];
   repo=REPO||(location.hostname.endsWith('github.io')?user+'/'+(carpeta&&!carpeta.includes('.')?carpeta:location.hostname):'');
   if(!repo){cargando=false;pintar();listo();$('#msg').textContent='Subilo a GitHub Pages para ver el archivo. Mientras tanto podés probar un replay.';return}
+  // la última lista que se leyó bien queda guardada, por si GitHub no responde
+  const guardada='hx-arbol:'+repo;
+  let todo,aviso='';
   try{
-    const r=await fetch(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`,{cache:'no-store'});
-    if(!r.ok)throw 0;
-    const todo=(await r.json()).tree;leerEscudos(todo);
-    const arbol=todo.filter(f=>/^partidos\/.+\.hbr2$/i.test(f.path));
-    arbol.forEach(f=>shas[f.path]=f.sha);
-    archivos=arbol.map(f=>f.path).sort((a,b)=>archivo(b).localeCompare(archivo(a)));
-    cargar();
-  }catch(e){cargando=false;pintar();listo();$('#msg').textContent='No pude leer la carpeta "partidos" del repositorio.'}
+    const r=await fetch(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`,{cache:'no-store',headers:llave?{Authorization:'Bearer '+llave}:{}});
+    if(!r.ok)throw Error(r.status===429||r.headers.get('x-ratelimit-remaining')==='0'?'GitHub llegó al límite de consultas por hora, probá de nuevo más tarde':r.status===401?'la llave guardada venció, cerrá sesión y entrá con otra':r.status===404?'no encontré el repositorio '+repo+' (¿es privado o cambió de nombre?)':'GitHub respondió '+r.status);
+    todo=(await r.json()).tree.map(({path,sha})=>({path,sha}));
+    try{localStorage.setItem(guardada,JSON.stringify(todo))}catch(e){}
+  }catch(e){
+    aviso=e.message;
+    try{todo=JSON.parse(localStorage.getItem(guardada))}catch(err){}
+  }
+  if(!todo){cargando=false;pintar();listo();$('#msg').textContent='No pude leer los partidos: '+aviso+'.';return}
+  leerEscudos(todo);
+  const arbol=todo.filter(f=>/^partidos\/.+\.hbr2$/i.test(f.path));
+  arbol.forEach(f=>shas[f.path]=f.sha);
+  archivos=arbol.map(f=>f.path).sort((a,b)=>archivo(b).localeCompare(archivo(a)));
+  await cargar();
+  if(aviso)$('#msg').textContent='Mostrando la última lista guardada: '+aviso+'.';
 })();
 </script>
 </body>
