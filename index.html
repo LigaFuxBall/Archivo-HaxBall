@@ -184,7 +184,7 @@ main{height:auto;max-width:900px;padding-bottom:40px}
 .escudo{display:grid;place-items:center;position:relative;width:58px;height:58px;border-radius:50%;background:#ff4d6d2e;color:#ff8b9b;font:900 1.3rem Unbounded,sans-serif;transition:transform .45s cubic-bezier(.2,1.8,.4,1)}
 .escudo+b{font-weight:600}
 .eq>span:last-child .escudo{background:#3ea8ff2e;color:#86c4ff}
-.escudo:has(img){background:none;color:transparent}
+.escudo:has(img){background:none!important;color:transparent!important}
 .escudo .logo{position:absolute;inset:0;width:100%;height:100%;margin:0}
 .p:hover .escudo{transform:scale(1.14) rotate(-6deg)}
 .vacio{grid-column:1/-1;text-align:center;color:var(--mut);padding:48px 0}
@@ -601,8 +601,19 @@ function reproducir(buf,inicio,caja,goles,eq){
     x.beginPath();x.moveTo(0,arr);x.lineTo(0,aba);x.stroke();aro(0,0,Math.min(der,aba)*.35,'#3ee6ff44',1.5);
     // paredes: la de arriba y abajo, y cada segmento y poste que choca con la pelota
     luz('#3ee6ff',8);x.strokeStyle='#3ee6ffcc';x.lineWidth=2.5;x.lineCap='round';
-    x.beginPath();x.moveTo(izq,arr);x.lineTo(der,arr);x.moveTo(izq,aba);x.lineTo(der,aba);x.stroke();
-    for(const s of st.segments||[])if(choca(s)){
+    // costados: el mapa apila varias paredes casi juntas; se dibuja una sola por lado, a la altura de los postes
+    let li=izq,ld=der;const repetidas=new Set(),arcos=[];
+    for(const a of st.goals||[]){
+      const gx=a.p0.x,juntas=(st.segments||[]).filter(s=>choca(s)&&!Number.isFinite(s.curveF)&&Math.abs(s.v0.pos.x-s.v1.pos.x)<1&&Math.abs(s.v0.pos.x-gx)<15);
+      juntas.forEach(s=>repetidas.add(s));
+      const lx=juntas.reduce((m,s)=>Math.abs(s.v0.pos.x)<Math.abs(m)?s.v0.pos.x:m,gx);
+      if(gx<0)li=lx;else ld=lx;
+      arcos.push([lx,Math.min(a.p0.y,a.p1.y),Math.max(a.p0.y,a.p1.y)]);
+    }
+    x.beginPath();x.moveTo(li,arr);x.lineTo(ld,arr);x.moveTo(li,aba);x.lineTo(ld,aba);
+    for(const [lx,y0,y1] of arcos){x.moveTo(lx,arr);x.lineTo(lx,y0);x.moveTo(lx,y1);x.lineTo(lx,aba)}
+    x.stroke();
+    for(const s of st.segments||[])if(choca(s)&&!repetidas.has(s)){
       x.beginPath();
       const o=s.arcCenter,p0=s.v0.pos,p1=s.v1.pos;
       if(o&&Number.isFinite(s.curveF))x.arc(o.x,o.y,s.arcRadius,Math.atan2(p0.y-o.y,p0.x-o.x),Math.atan2(p1.y-o.y,p1.x-o.x));
