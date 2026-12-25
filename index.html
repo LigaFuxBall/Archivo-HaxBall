@@ -343,7 +343,7 @@ button:active{transform:scale(.92)}
 <script src="https://cdn.jsdelivr.net/npm/json5@2.2.3/dist/index.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/node-haxball@2.3.1/src/api.js"></script>
-<script src="stats.js?v=2"></script>
+<script src="stats.js?v=3"></script>
 <script>
 // Si usás un dominio propio, escribí acá "usuario/repo"
 const REPO='';
@@ -662,14 +662,14 @@ function reproducir(buf,inicio,caja,goles,eq){
       const d=p.disc,color=p.team.id===1?'#ff4d6d':'#3ea8ff',pega=p.input&16;
       // camiseta guardada en el replay: franjas, ángulo (256 = una vuelta) y número o emoji
       const t=r.state.teamColors?.[p.team.id],franjas=t?.inner?.length?t.inner:[parseInt(color.slice(1),16)],hex=n=>'#'+n.toString(16).padStart(6,'0');
-      luz(color,pega?26:10);x.fillStyle=color;x.beginPath();x.arc(d.pos.x,d.pos.y,d.radius,0,7);x.fill();luz('#000',0);
-      x.save();x.clip();x.translate(d.pos.x,d.pos.y);x.rotate(Math.PI*(t?.angle||0)/128);
+      luz(color,pega?26:10);x.fillStyle=color+'22';x.beginPath();x.arc(d.pos.x,d.pos.y,d.radius,0,7);x.fill();luz('#000',0);
+      x.save();x.clip();x.globalAlpha=.5;x.translate(d.pos.x,d.pos.y);x.rotate(Math.PI*(t?.angle||0)/128);
       const paso=2*d.radius/franjas.length;
       franjas.forEach((f,i)=>{x.fillStyle=hex(f);x.fillRect(-d.radius+i*paso,-d.radius,paso+1,2*d.radius)});
       x.restore();
       x.save();x.font=`900 ${d.radius}px Outfit,sans-serif`;x.textBaseline='middle';x.fillStyle=hex(t?.text??0xffffff);
       x.fillText(p.headlessAvatar??p.avatar??String(p.avatarNumber??''),d.pos.x,d.pos.y+1);x.restore();
-      aro(d.pos.x,d.pos.y,d.radius,pega?'#fff':'#000',2);
+      luz(color,pega?26:12);aro(d.pos.x,d.pos.y,d.radius,pega?'#fff':color,3);
       if(p.id===cam.sigue){luz('#b7f34a',14);aro(d.pos.x,d.pos.y,d.radius+6,'#b7f34a',2.5)}
       luz('#000',4);x.fillStyle='#fff';x.fillText(p.name,d.pos.x,d.pos.y-d.radius-8);
     }
