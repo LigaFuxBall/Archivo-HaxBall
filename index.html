@@ -504,7 +504,8 @@ function pintar(){
   if(!cargando||l.length)$('#lista').replaceChildren(...l.map((m,i)=>{
     const b=document.createElement('button'),{r,g,eq}=m,id=r+m.k;b.className='p'+(sel===id?' on':'');
     if(!vistas.has(id)){vistas.add(id);b.classList.add('nueva');b.style.animationDelay=Math.min(i,8)*60+'ms';b.onanimationend=()=>b.classList.remove('nueva')}
-    b.innerHTML=`${jornadaDe(r)?`<small class="jornada">${esc(jornadaDe(r))}</small>`:''}<div class="eq">${club(eq[0])}<span class="res">${g.score[0]} - ${g.score[1]}</span>${club(eq[1])}</div>`;
+    const de=[torneoDe(r)==='Sin torneo'?'':torneoDe(r),jornadaDe(r)].filter(Boolean).join(', ');
+    b.innerHTML=`${de?`<small class="jornada">${esc(de)}</small>`:''}<div class="eq">${club(eq[0])}<span class="res">${g.score[0]} - ${g.score[1]}</span>${club(eq[1])}</div>`;
     b.onclick=async()=>{
       pila=[];b.classList.add('on','cargando');
       ir(()=>abrirPartido(m));await espera;b.classList.remove('cargando');
