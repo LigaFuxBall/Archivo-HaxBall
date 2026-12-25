@@ -86,24 +86,50 @@ section.filtro details{border:0}section.filtro summary{padding:4px 0}section.fil
 .hud{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;font:600 .95rem Unbounded,sans-serif;text-transform:uppercase}
 .hud span:first-child{text-align:right}.hud strong{font-size:2rem;font-weight:900;white-space:nowrap}
 .aviso{height:1.6rem;text-align:center;font:900 1rem Unbounded,sans-serif;color:var(--ac);text-shadow:0 0 12px var(--ac)}
+main{grid-template-columns:240px 1fr}
+.p{padding:16px 12px}.p .eq{margin:0}
+#costado{display:none}
+#costado.abierto{display:block;position:fixed;inset:3vh 0;margin:auto;width:min(920px,94vw);z-index:10;animation:costado .3s ease-out}
+#fondo{position:fixed;inset:0;background:#000b;z-index:9}
+@keyframes costado{from{transform:translateX(60vw);opacity:0}}
+#cerrar{position:sticky;top:10px;float:right;margin:10px 10px 0 0;z-index:2}
+#msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);margin:0;padding:8px 16px;border-radius:10px;background:var(--hover);box-shadow:0 4px 18px #0008;z-index:30}
+#msg:empty{display:none}
+main{display:flex;flex-direction:column;gap:12px;width:100%;max-width:820px;margin:0 auto}
+section.filtro{flex:none;overflow:visible;padding:10px}
+#medio{flex:1;min-height:0}
+.barra{display:flex;gap:8px}.barra input{flex:1;min-width:0}
+#bf{display:flex;align-items:center;gap:8px;font-weight:600}
+#bf b{background:var(--ac);color:#0d1117;border-radius:9px;min-width:20px;padding:0 6px;font-size:.8rem}
+#bf i{font-style:normal;transition:transform .2s}
+#bf[aria-expanded=true] i{transform:rotate(180deg)}
+#panelf:not([hidden]){display:grid;gap:12px;max-height:55vh;overflow:auto;padding:2px;animation:baja .2s ease-out}
+@keyframes baja{from{opacity:0;transform:translateY(-8px)}}
+.campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,45%),1fr));gap:10px}
+.campos>label>*{min-width:0}
+.acciones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
+.filtro .acciones .suelto{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
+.filtro .acciones .suelto input{width:auto;font-size:.8rem}
+@media(max-width:900px){main{height:auto;padding:0 10px 10px}section{margin-bottom:0}#medio{flex:none}}
 </style>
 </head>
 <body>
 <header><h1><img class="logo" src="logos/liga.png" alt="" onerror="this.remove()"><span>Archivo HaxBall</span></h1><span id="cuenta"></span><button id="tj">Jugadores</button><button id="ta">Acceso</button></header>
 <main>
 <section class="filtro">
-<input id="q" type="search" placeholder="🔍 Equipo, jugador o fecha…" aria-label="Buscar">
-<label>Liga<select id="torneo"></select></label><label>Equipo<select id="e1"></select></label><label>Contra<select id="e2"></select></label><label>Jugó<select id="ju"></select></label>
-<details><summary>Más filtros</summary><div><label>Hizo gol<select id="gd"></select></label><label>Dio asistencia<select id="as"></select></label><label>Desde<input id="desde" type="date"></label><label>Hasta<input id="hasta" type="date"></label><label>Mínimo de goles en el partido<input id="mg" type="number" min="0"></label></div></details>
-<button id="tr">📊 Resumen de estos partidos</button>
-<button id="limpiar">✕ Borrar filtros</button>
-<details><summary>Probar un replay suelto</summary><div><input id="file" type="file" accept=".hbr2" aria-label="Replay"></div></details>
+<div class="barra"><input id="q" type="search" placeholder="🔍 Equipo, jugador o fecha…" aria-label="Buscar"><button id="bf" type="button" aria-expanded="false" aria-controls="panelf">Filtros <b id="nf" hidden></b><i aria-hidden="true">▾</i></button></div>
+<div id="panelf" hidden>
+<div class="campos"><label>Liga<select id="torneo"></select></label><label>Edición<select id="edi"></select></label><label>Equipo<select id="e1"></select></label><label>Contra<select id="e2"></select></label><label>Jugó<select id="ju"></select></label><label>Hizo gol<select id="gd"></select></label><label>Dio asistencia<select id="as"></select></label><label>Mínimo de goles<input id="mg" type="number" min="0"></label><label>Desde<input id="desde" type="date"></label><label>Hasta<input id="hasta" type="date"></label></div>
+<div class="acciones"><button id="tr">📊 Resumen de estos partidos</button><button id="limpiar">✕ Borrar filtros</button><label class="suelto">Probar un replay suelto<input id="file" type="file" accept=".hbr2"></label></div>
+</div>
 </section>
 <section id="medio"><div class="cab"><span id="n"></span><button id="orden">Recientes</button></div><div id="lista"></div></section>
-<section><div id="det"><p id="msg" role="status">Cargando…</p><div id="admin" hidden>
+<div id="fondo" hidden></div>
+<section id="costado" aria-label="Detalle"><button id="cerrar" type="button" aria-label="Cerrar">✕</button><div id="det"><div id="admin" hidden>
 <form id="entrar"><p>Pegá tu llave de GitHub. Queda guardada solo en este navegador.</p><input id="llave" type="password" placeholder="github_pat_…" required> <button>Entrar</button></form>
 <form id="subir" class="filtros">
 <input name="torneo" list="ligas" placeholder="Liga o torneo" required><datalist id="ligas"></datalist>
+<input name="edicion" list="ediciones" placeholder="Edición (opcional)"><datalist id="ediciones"></datalist>
 <input name="fecha" type="date" required aria-label="Fecha">
 <input name="rojo" placeholder="Equipo rojo" required><input name="azul" placeholder="Equipo azul" required>
 <input name="replay" type="file" accept=".hbr2" required aria-label="Replay">
@@ -111,6 +137,7 @@ section.filtro details{border:0}section.filtro summary{padding:4px 0}section.fil
 </form></div>
 <div id="ver"></div></div></section>
 </main>
+<p id="msg" role="status">Cargando…</p>
 <script src="https://cdn.jsdelivr.net/npm/json5@2.2.3/dist/index.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/node-haxball@2.3.1/src/api.js"></script>
@@ -136,6 +163,15 @@ const sinFecha=t=>t.replace(/\.hbr2$/i,'').replace(/^\d{1,4}[-_.]\d{1,2}[-_.]\d{
 const titulo=r=>sinFecha(archivo(r));
 const fecha=t=>{const m=t.match(/^(\d{4})[-_.](\d{1,2})[-_.](\d{1,2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:''};
 const torneoDe=r=>r.split('/').length>2?r.split('/')[1]:'Sin torneo';
+const edicionDe=r=>r.split('/').length>3?r.split('/')[2]:'';
+const orden=(a,b)=>a.localeCompare(b,'es',{numeric:true});
+function ediciones(){
+  const e=$('#edi'),v=e.value,t=$('#torneo').value,l=archivos.filter(a=>!t||torneoDe(a)===t);
+  const n=[...new Set(l.map(edicionDe).filter(Boolean))].sort(orden);
+  e.replaceChildren(new Option('Todas las ediciones',''),...n.map(x=>new Option(x,x)),new Option('Sin edición','/'));
+  e.value=v==='/'||n.includes(v)?v:'';
+  $('#ediciones').replaceChildren(...[...new Set(archivos.map(edicionDe).filter(Boolean))].sort(orden).map(x=>new Option(x)));
+}
 async function bajar(r){if(locales[r])return locales[r];const x=await fetch(r.split('/').map(encodeURIComponent).join('/'));if(!x.ok)throw Error('no se encontró el archivo');return x.arrayBuffer()}
 // GitHub solo acepta cambios con una llave que tenga permiso sobre el repositorio
 async function github(ruta,metodo,cuerpo){
@@ -159,7 +195,7 @@ async function cargar(){
   const mio=++turno,lista=[];let fallos=0;
   const n=[...new Set(archivos.map(torneoDe))].sort(),v=$('#torneo').value;
   $('#torneo').replaceChildren(new Option('Todas las ligas',''),...n.map(x=>new Option(x,x)));$('#torneo').value=n.includes(v)?v:'';
-  $('#ligas').replaceChildren(...n.map(x=>new Option(x)));
+  $('#ligas').replaceChildren(...n.map(x=>new Option(x)));ediciones();
   for(const [i,r] of archivos.entries()){
     $('#msg').textContent=`Analizando ${i+1} de ${archivos.length}…`;
     try{(await datos(r)).forEach((g,k)=>lista.push({r,k,g,eq:equipos(archivo(r))||['Rojo','Azul']}))}catch(e){fallos++}
@@ -180,6 +216,7 @@ function filtrados(){
   const l=partidos.filter(({r,g,eq})=>{
     const dia=archivo(r).slice(0,10),a=val('e1'),b=val('e2');
     return (!$('#torneo').value||torneoDe(r)===$('#torneo').value)
+    &&(!$('#edi').value||(edicionDe(r)||'/')===$('#edi').value)
     &&tiene([r,fecha(archivo(r)),...g.jug.map(p=>p.name)].join(' '),val('q'))
     &&[[0,1],[1,0]].some(([i,k])=>(!a||eq[i].toLowerCase()===a)&&(!b||eq[k].toLowerCase()===b))
     &&(!val('desde')||dia>=val('desde'))&&(!val('hasta')||dia<=val('hasta'))
@@ -192,17 +229,19 @@ function filtrados(){
 }
 function pintar(){
   const l=filtrados();
+  // cuántos filtros hay puestos, para verlo aunque el menú esté escondido
+  const puestos=[...document.querySelectorAll('.campos select,.campos input')].filter(x=>x.value).length;
+  $('#nf').textContent=puestos;$('#nf').hidden=!puestos;
   $('#cuenta').textContent=`Mostrando ${l.length} de ${partidos.length}`;$('#n').textContent=l.length+' PARTIDOS';
   $('#lista').replaceChildren(...l.map(m=>{
     const b=document.createElement('button'),{r,g,eq}=m,id=r+m.k;b.className='p'+(sel===id?' on':'');
-    const goles=t=>g.goles.filter(x=>x.team===t).map(x=>`${esc(x.autor)} (${x.min}${x.contra?', en contra':''})`).join(', ');
-    b.innerHTML=`<small>${fecha(archivo(r))} <b>${esc(torneoDe(r))}</b></small><div class="eq"><span>${esc(eq[0])}${logo(eq[0])}</span><span class="res">${g.score[0]} - ${g.score[1]}</span><span>${logo(eq[1])}${esc(eq[1])}</span></div><div class="gol"><span>${goles(1)}</span><span></span><span>${goles(2)}</span></div>`;
+    b.innerHTML=`<div class="eq"><span>${esc(eq[0])}${logo(eq[0])}</span><span class="res">${g.score[0]} - ${g.score[1]}</span><span>${logo(eq[1])}${esc(eq[1])}</span></div>`;
     b.onclick=async()=>{
       sel=id;vista='f';pintar();$('#msg').textContent='Abriendo…';
       try{
         // se vuelve a analizar para tener los mapas de calor
         const buf=await bajar(r),j=await analizar(API,new Uint8Array(buf));
-        parar();ficha({...m,g:j[m.k],buf});$('#msg').textContent='';$('#det').parentNode.scrollIntoView?.({block:'nearest'});
+        parar();ficha({...m,g:j[m.k],buf});$('#msg').textContent='';
       }catch(e){$('#msg').textContent='Error: '+e.message}
     };return b;
   }));
@@ -285,7 +324,7 @@ function ficha(m){
     const suma=(k,t)=>g.jug.filter(p=>p.team===t).reduce((s,p)=>s+p[k],0);
     const barra=(n,a,b,u='')=>`<div class="st"><div><b>${a}${u}</b><span>${n}</span><b>${b}${u}</b></div><div class="bar"><i style="flex:${a||.01}"></i><i style="flex:${b||.01}"></i></div></div>`;
     const club=(i)=>`<div class="club">${logo(m.eq[i])}<span class="${i?'b':'r'}">${esc(m.eq[i])}</span></div>`;
-    d.innerHTML=`<div class="marcador"><small>${esc(torneoDe(m.r))} ${fecha(archivo(m.r))}</small><div class="eq">${club(0)}<div class="m">${g.score[0]} - ${g.score[1]}</div>${club(1)}</div></div>
+    d.innerHTML=`<div class="marcador"><small>${[torneoDe(m.r),edicionDe(m.r),fecha(archivo(m.r))].filter(Boolean).map(esc).join(', ')}</small><div class="eq">${club(0)}<div class="m">${g.score[0]} - ${g.score[1]}</div>${club(1)}</div></div>
 <div class="panel">${barra('Posesión',pc(g.pos[0],pos),pc(g.pos[1],pos),'%')}${[['Patadas','kicks'],['Pases','pases'],['Tiros al arco','tiros']].map(([n,k])=>barra(n,suma(k,1),suma(k,2))).join('')}</div>
 <div class="panel"><h3>Goles</h3>${g.goles.map(x=>`<div class="ev ${x.team===1?'izq':'der'}"><time>${x.min}</time><div><b class="${x.team===1?'r':'b'}">${esc(x.autor)}</b>${x.contra?' <small>en contra</small>':''}${x.asist?`<br><small>asistencia de ${esc(x.asist)}</small>`:''}</div></div>`).join('')||'<small>No hubo goles.</small>'}</div>
 <div class="panel"><h3>Dónde estuvo la pelota</h3><div class="zonas">${g.tercios.map((t,i)=>`<div style="background:rgba(183,243,74,${(t/ter*.8).toFixed(2)})"><b>${pc(t,ter)}%</b><small>${['Izquierda','Medio','Derecha'][i]}</small></div>`).join('')}</div></div>
@@ -299,18 +338,18 @@ function ficha(m){
     });
   if(llave&&shas[m.r]){
     const ed=document.createElement('form');ed.className='panel filtro';
-    ed.innerHTML=`<h3>Editar partido</h3><label>Liga<input name="liga" list="ligas" required></label><label>Fecha<input name="dia" type="date"></label><label>Equipo rojo<input name="rojo" required></label><label>Equipo azul<input name="azul" required></label><button>Guardar cambios</button>`;
-    const c=ed.elements;c.liga.value=torneoDe(m.r);c.dia.value=(archivo(m.r).match(/^\d{4}-\d\d-\d\d/)||[''])[0];c.rojo.value=m.eq[0];c.azul.value=m.eq[1];
-    ed.onsubmit=async e=>{e.preventDefault();await editar(m.r,c.liga.value,c.dia.value,c.rojo.value,c.azul.value)};
+    ed.innerHTML=`<h3>Editar partido</h3><label>Liga<input name="liga" list="ligas" required></label><label>Edición<input name="edicion" list="ediciones" placeholder="Ej: Edición 3"></label><label>Fecha<input name="dia" type="date"></label><label>Equipo rojo<input name="rojo" required></label><label>Equipo azul<input name="azul" required></label><button>Guardar cambios</button>`;
+    const c=ed.elements;c.liga.value=torneoDe(m.r);c.edicion.value=edicionDe(m.r);c.dia.value=(archivo(m.r).match(/^\d{4}-\d\d-\d\d/)||[''])[0];c.rojo.value=m.eq[0];c.azul.value=m.eq[1];
+    ed.onsubmit=async e=>{e.preventDefault();await editar(m.r,c.liga.value,c.edicion.value,c.dia.value,c.rojo.value,c.azul.value)};
     d.append(ed);
     const x=document.createElement('button');x.textContent='Borrar este replay';d.append(x);
     x.onclick=async()=>{
       if(x.textContent!=='Tocá de nuevo para borrar'){x.textContent='Tocá de nuevo para borrar';return}
-      try{await github(api(m.r),'DELETE',{message:'Borrar partido',sha:shas[m.r]});archivos=archivos.filter(a=>a!==m.r);$('#ver').replaceChildren();cargar()}
+      try{await github(api(m.r),'DELETE',{message:'Borrar partido',sha:shas[m.r]});archivos=archivos.filter(a=>a!==m.r);cerrar();cargar()}
       catch(e){$('#msg').textContent='No se pudo borrar: '+e.message}
     };
   }
-  $('#ver').replaceChildren(d);
+  $('#ver').replaceChildren(d);abrir();
   if(m.buf){
     const b=document.createElement('button'),caja=document.createElement('div');
     b.textContent='▶ Reproducir partido';b.className='on';
@@ -325,10 +364,10 @@ function ficha(m){
 }
 // GitHub no renombra: se sube con el nombre nuevo y después se borra el anterior
 const limpiar=t=>t.replace(/[\\\/:*?"<>|#]/g,'').replace(/ - | vs /gi,' ').trim();
-async function editar(vieja,liga,dia,rojo,azul){
-  [liga,rojo,azul]=[liga,rojo,azul].map(limpiar);
+async function editar(vieja,liga,edicion,dia,rojo,azul){
+  [liga,edicion,rojo,azul]=[liga,edicion,rojo,azul].map(limpiar);
   if(!liga||!rojo||!azul){$('#msg').textContent='Completá la liga y los dos equipos.';return}
-  const nueva=`partidos/${liga}/${dia?dia+' - ':''}${rojo} vs ${azul}.hbr2`;
+  const nueva=`partidos/${liga}/${edicion?edicion+'/':''}${dia?dia+' - ':''}${rojo} vs ${azul}.hbr2`;
   if(nueva===vieja){$('#msg').textContent='No cambiaste nada.';return}
   $('#msg').textContent='Guardando…';
   try{
@@ -337,7 +376,7 @@ async function editar(vieja,liga,dia,rojo,azul){
     const x=await github(api(nueva),'PUT',{message:'Editar partido',content:btoa(bin)});
     locales[nueva]=buf;shas[nueva]=x.content.sha;archivos.push(nueva);
     await github(api(vieja),'DELETE',{message:'Editar partido',sha:shas[vieja]});
-    archivos=archivos.filter(a=>a!==vieja);ordenar();$('#ver').replaceChildren();await cargar();
+    archivos=archivos.filter(a=>a!==vieja);ordenar();cerrar();await cargar();
     $('#msg').textContent='Cambios guardados.';
   }catch(e){ordenar();cargar();$('#msg').textContent='No se pudo guardar: '+e.message}
 }
@@ -374,13 +413,24 @@ function resumen(l){
 function jugadores(l){conPerfiles('<div class="m">Jugadores</div>',totales(l))}
 function perfil(t){
   parar();
-  vista='p';
+  vista='p';abrir();
   $('#ver').innerHTML=`<div class="m">${esc(t.name)}</div><p>Partidos: ${t.pj}. Ganados ${t.g}, empatados ${t.e}, perdidos ${t.p}.</p><table><tr><th></th><th>Total</th><th>Promedio por partido</th></tr>${[['Goles','goles'],['Asistencias','asist'],['Goles en contra','contra'],['Patadas','kicks'],['Pases','pases'],['Tiros al arco','tiros']].map(([n,c])=>`<tr><th>${n}</th><td>${t[c]}</td><td>${prom(t[c],t.pj)}</td></tr>`).join('')}</table><table><tr><th>Partido</th><th>Resultado</th><th>Goles</th><th>Asist.</th></tr>${t.historial.map(h=>`<tr><td>${esc(h.m.eq.join(' vs '))}</td><td>${h.m.g.score.join(' - ')}</td><td>${h.goles}</td><td>${h.asist}</td></tr>`).join('')}</table>`;
 }
-const ver=v=>{parar();vista=v;$('#ver').replaceChildren();pintar()};
+const abrir=()=>{const c=$('#costado');c.classList.add('abierto');$('#fondo').hidden=false;c.scrollTop=0};
+function cerrar(){parar();vista='f';sel=null;$('#ver').replaceChildren();$('#costado').classList.remove('abierto');$('#fondo').hidden=true;pintar()}
+const ver=v=>{parar();vista=v;$('#ver').replaceChildren();if(v!=='f')abrir();pintar()};
+$('#cerrar').onclick=cerrar;
+// se cierra tocando el fondo oscuro o con Escape
+$('#fondo').onclick=cerrar;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.fullscreenElement)cerrar()});
 $('#tj').onclick=()=>ver('j');$('#ta').onclick=()=>ver('a');$('#tr').onclick=()=>ver('r');
-document.querySelectorAll('#q,#e1,#e2,#desde,#hasta,#mg,#gd,#as,#ju,#torneo').forEach(x=>x.oninput=x.onchange=pintar);
-$('#limpiar').onclick=()=>{document.querySelectorAll('#q,#e1,#e2,#desde,#hasta,#mg,#gd,#as,#ju,#torneo').forEach(x=>x.value='');pintar()};
+document.querySelectorAll('#q,#e1,#e2,#desde,#hasta,#mg,#gd,#as,#ju,#torneo,#edi').forEach(x=>x.oninput=x.onchange=pintar);
+$('#torneo').oninput=$('#torneo').onchange=()=>{ediciones();pintar()};
+$('#limpiar').onclick=()=>{document.querySelectorAll('#q,#e1,#e2,#desde,#hasta,#mg,#gd,#as,#ju,#torneo,#edi').forEach(x=>x.value='');ediciones();pintar()};
+// abrir y esconder los filtros (se recuerda en este navegador)
+function filtros(si){$('#panelf').hidden=!si;$('#bf').setAttribute('aria-expanded',si)}
+$('#bf').onclick=()=>{const si=$('#panelf').hidden;filtros(si);try{localStorage.setItem('hx-filtros',si?'1':'')}catch(e){}};
+try{filtros(!!localStorage.getItem('hx-filtros'))}catch(e){}
 $('#orden').onclick=()=>{antiguos=!antiguos;$('#orden').textContent=antiguos?'Antiguos':'Recientes';pintar()};
 $('#entrar').onsubmit=async e=>{
   e.preventDefault();llave=$('#llave').value.trim();
@@ -395,9 +445,9 @@ $('#salir').onclick=()=>{llave='';try{localStorage.removeItem('hx-llave')}catch(
 $('#subir').onsubmit=async e=>{
   e.preventDefault();
   const f=e.target,limpio=n=>f.elements[n].value.replace(/[\\\/:*?"<>|#]/g,'').replace(/ - | vs /gi,' ').trim();
-  const [torneo,rojo,azul]=['torneo','rojo','azul'].map(limpio);
+  const [torneo,edicion,rojo,azul]=['torneo','edicion','rojo','azul'].map(limpio);
   if(!torneo||!rojo||!azul){$('#msg').textContent='Completá la liga y los dos equipos.';return}
-  const ruta=`partidos/${torneo}/${f.elements.fecha.value} - ${rojo} vs ${azul}.hbr2`;
+  const ruta=`partidos/${torneo}/${edicion?edicion+'/':''}${f.elements.fecha.value} - ${rojo} vs ${azul}.hbr2`;
   $('#msg').textContent='Subiendo…';
   try{
     const buf=await f.elements.replay.files[0].arrayBuffer();
