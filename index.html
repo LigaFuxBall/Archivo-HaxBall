@@ -314,9 +314,26 @@ button:active{transform:scale(.92)}
 .video.quieto,.video.quieto canvas{cursor:none!important}
 .video.quieto .mandos{opacity:0;transform:translateY(20px);pointer-events:none}
 .video.quieto .lupa{opacity:0;pointer-events:none}
+#lista .jornada{display:block;text-align:center;margin-bottom:8px;font:600 .75rem Unbounded,sans-serif;color:var(--mut)}
+.destacadas{display:grid;gap:8px}
+.jugada{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px;border-radius:14px}
+.jugada i{font-style:normal;font-size:1.3rem}
+.jugada span{flex:1;min-width:0}
+.jugada small{display:block;color:var(--mut)}
+.jugada:hover small{color:inherit}
+.tipos{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+#carga{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;background:var(--bg);transition:opacity .4s}
+#carga.fuera{opacity:0;pointer-events:none}
+#carga img{width:120px;height:120px;object-fit:contain}
+#carga strong{font:900 1.4rem Unbounded,sans-serif}
+#carga .riel{width:min(260px,70vw);height:6px;border-radius:9px;background:var(--line);overflow:hidden}
+#carga .riel i{display:block;width:0;height:100%;background:var(--ac);transition:width .3s}
+#carga small{color:var(--mut)}
 </style>
 </head>
 <body>
+<div id="carga" role="status"><img src="logos/liga.png" alt="" onerror="this.remove()"><strong>Archivo HaxBall</strong><div class="riel"><i></i></div><small>Cargando partidos…</small><button type="button" hidden onclick="this.parentNode.remove()">Entrar igual</button></div>
+<script>setTimeout(()=>{const b=document.querySelector('#carga button');if(b)b.hidden=false},20000)</script>
 <header><h1><img class="logo" src="logos/liga.png" alt="" onerror="this.remove()"><span>Archivo HaxBall</span></h1><span id="cuenta"></span><button id="te">Equipos</button><button id="tj">Jugadores</button><button id="ta">Acceso</button></header>
 <div id="prog" aria-hidden="true"></div>
 <main>
@@ -346,7 +363,7 @@ button:active{transform:scale(.92)}
 <script src="https://cdn.jsdelivr.net/npm/json5@2.2.3/dist/index.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/node-haxball@2.3.1/src/api.js"></script>
-<script src="stats.js?v=4"></script>
+<script src="stats.js?v=5"></script>
 <script>
 // Si usás un dominio propio, escribí acá "usuario/repo"
 const REPO='';
@@ -356,6 +373,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const API=abcHaxballAPI(window);
 document.title=$('h1').lastChild.textContent=NOMBRE;
+if($('#carga strong'))$('#carga strong').textContent=NOMBRE;
 // "fecha - Equipo rojo vs Equipo azul.hbr2" -> nombres y logos/Equipo.png
 const equipos=t=>{const x=t.replace(/\.hbr2$/i,'').split(' - ').pop().split(' vs ');return x.length===2?x.map(e=>e.trim()):null};
 const logo=n=>`<img class="logo" src="${srcActual(n)}" alt="" onerror="this.remove()">`;
@@ -363,7 +381,7 @@ let archivos=[],partidos=[],vista='f',repo='',llave='',antiguos=false,sel=null,t
 const locales={},memoria={},shas={};
 try{llave=localStorage.getItem('hx-llave')||''}catch(e){}
 // se borran los análisis viejos para que no ocupen lugar
-try{Object.keys(localStorage).filter(k=>k.startsWith('hx4:')).forEach(k=>localStorage.removeItem(k))}catch(e){}
+try{Object.keys(localStorage).filter(k=>/^hx[45]:/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
 const archivo=r=>r.split('/').pop().replace(/\.hbr2$/i,'');
 // el título se muestra sin la fecha
 const sinFecha=t=>t.replace(/\.hbr2$/i,'').replace(/^\d{1,4}[-_.]\d{1,2}[-_.]\d{1,4}[\s_-]*/,'');
@@ -404,7 +422,7 @@ const ordenar=()=>archivos.sort((a,b)=>archivo(b).localeCompare(archivo(a)));
 const panel=()=>{$('#admin').hidden=vista!=='a';$('#entrar').hidden=!!llave;$('#subir').hidden=!llave};
 async function datos(r){
   if(memoria[r])return memoria[r];
-  const k='hx5:'+r+':'+shas[r];
+  const k='hx6:'+r+':'+shas[r];
   try{const v=localStorage.getItem(k);if(v)return memoria[r]=JSON.parse(v)}catch(e){}
   const j=await analizar(API,new Uint8Array(await bajar(r)));
   // se guarda sin los mapas de calor para que ocupe poco
@@ -428,12 +446,19 @@ async function cargar(){
   opciones('e1',eqs,'Cualquier equipo');opciones('e2',eqs,'Cualquier rival');
   for(const id of ['ju','gd','as'])opciones(id,jug,'Cualquier jugador');
   $('#msg').textContent=[fallos.length&&`No se pudieron leer: ${fallos.join(', ')}.`,vacios.length&&`Sin partido jugado: ${vacios.join(', ')}.`].filter(Boolean).join(' ')||(archivos.length?'':'Todavía no hay partidos.');
-  pintar();
+  pintar();listo();
 }
 // escudo: el logo del equipo o, si no hay, su inicial
 const club=n=>`<span><span class="escudo">${esc(n.charAt(0).toUpperCase())}${logo(n)}</span><b>${esc(n)}</b></span>`;
 let cargando=true;const vistas=new Set();
-function avance(x){const p=$('#prog');p.style.opacity=x<1?1:0;p.style.width=x*100+'%'}
+// la pantalla de carga se va cuando están los partidos y sus escudos (como mucho 4 segundos más por las imágenes)
+async function listo(){
+  const c=$('#carga');if(!c||c.classList.contains('fuera'))return;
+  const imgs=[...document.querySelectorAll('header img,#lista img')].map(i=>i.complete?0:new Promise(ok=>{i.addEventListener('load',ok);i.addEventListener('error',ok)}));
+  await Promise.race([Promise.all([...imgs,document.fonts?.ready]),new Promise(ok=>setTimeout(ok,4000))]);
+  c.classList.add('fuera');setTimeout(()=>c.remove(),450);
+}
+function avance(x){const i=$('#carga .riel i');if(i)i.style.width=x*100+'%';const p=$('#prog');p.style.opacity=x<1?1:0;p.style.width=x*100+'%'}
 function numeros(l){
   const html=l.length?[[l.length,'partidos'],[l.reduce((t,m)=>t+m.g.score[0]+m.g.score[1],0),'goles'],[new Set(l.flatMap(m=>m.eq)).size,'equipos'],
     ].map(([v,n])=>`<div><b>${v}</b><span>${n}</span></div>`).join(''):'';
@@ -479,7 +504,7 @@ function pintar(){
   if(!cargando||l.length)$('#lista').replaceChildren(...l.map((m,i)=>{
     const b=document.createElement('button'),{r,g,eq}=m,id=r+m.k;b.className='p'+(sel===id?' on':'');
     if(!vistas.has(id)){vistas.add(id);b.classList.add('nueva');b.style.animationDelay=Math.min(i,8)*60+'ms';b.onanimationend=()=>b.classList.remove('nueva')}
-    b.innerHTML=`<div class="eq">${club(eq[0])}<span class="res">${g.score[0]} - ${g.score[1]}</span>${club(eq[1])}</div>${jornadaDe(r)?`<small>${esc(jornadaDe(r))}</small>`:''}`;
+    b.innerHTML=`${jornadaDe(r)?`<small class="jornada">${esc(jornadaDe(r))}</small>`:''}<div class="eq">${club(eq[0])}<span class="res">${g.score[0]} - ${g.score[1]}</span>${club(eq[1])}</div>`;
     b.onclick=async()=>{
       pila=[];b.classList.add('on','cargando');
       ir(()=>abrirPartido(m));await espera;b.classList.remove('cargando');
@@ -500,7 +525,7 @@ const ICO={play:ico('<path d="M8 5v14l11-7z"/>'),pausa:ico('<path d="M7 5h3.5v14
   antes:ico('<path d="M6 5h2.5v14H6zM19 5v14l-9.5-7z"/>'),despues:ico('<path d="M15.500 5H18v14h-2.500zM5 5v14l9.500-7z"/>'),
   inicio:ico('<path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/>'),
   full:ico('<path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/>')};
-function reproducir(buf,inicio,caja,goles,eq){
+function reproducir(buf,inicio,caja,goles,eq,desde=inicio){
   const marcas=goles.map(g=>g.marca);
   parar();
   caja.className='video';caja.tabIndex=0;
@@ -509,7 +534,7 @@ function reproducir(buf,inicio,caja,goles,eq){
   const c=caja.querySelector('canvas'),x=c.getContext('2d'),boton=a=>caja.querySelector(`[data-a="${a}"]`),play=boton('play'),vel=boton('vel'),barra=caja.querySelector('input'),reloj=caja.querySelector('.reloj'),marcador=caja.querySelector('.hud strong'),aviso=caja.querySelector('.aviso');
   rep=API.Replay.read(new Uint8Array(buf),{},{});
   const r=rep;let v=1,andando=true,moviendo=false,estela=[];
-  barra.max=r.length();r.setTime(inicio);r.setSpeed(1);
+  barra.max=r.length();r.setTime(desde);r.setSpeed(1);
   play.onclick=()=>{andando=!andando;play.innerHTML=andando?ICO.pausa:ICO.play;r.setSpeed(andando?v:0)};
   const ir=t=>{r.setTime(Math.max(0,Math.min(r.length(),t)));estela=[]};
   // al saltar a un gol se arranca 4 segundos antes
@@ -675,8 +700,6 @@ function reproducir(buf,inicio,caja,goles,eq){
       x.save();x.font=`900 ${d.radius}px Outfit,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji"`;x.textBaseline='middle';x.fillStyle=hex(t?.text??0xffffff);
       // || y no ??: un avatar vacío no tiene que tapar al emoji ni al número
       const puesto=p.headlessAvatar||p.avatar||String(p.avatarNumber??'');
-      // los emojis van tal cual; a letras y números se les pone borde para que se lean
-      if(!/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(puesto)){x.lineWidth=d.radius*.25;x.lineJoin='round';x.strokeStyle=borde(t?.text??0xffffff);x.strokeText(puesto,d.pos.x,d.pos.y+1)}
       x.fillText(puesto,d.pos.x,d.pos.y+1);x.restore();
       luz(color,pega?26:12);aro(d.pos.x,d.pos.y,d.radius,pega?'#fff':color,3);
       if(p.id===cam.sigue){luz('#b7f34a',14);aro(d.pos.x,d.pos.y,d.radius+6,'#b7f34a',2.5)}
@@ -690,6 +713,18 @@ function reproducir(buf,inicio,caja,goles,eq){
     reloj.textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
   })();
 }
+// jugadas destacadas de un partido: goles, atajadas y tiros en el palo
+const TIPOS={gol:['⚽','Gol'],asist:['🎯','Asistencia'],atajada:['🧤','Atajada'],palo:['🥅','Al palo'],contra:['↩️','Gol en contra']};
+function jugadasDe(g){
+  const goles=g.goles.map(x=>({tipo:x.contra?'contra':'gol',marca:x.marca,min:x.min,autor:x.autor,asist:x.asist,
+    nombre:x.contra?'Gol en contra':x.lejos?'Golazo de lejos':x.asist?'Gol de jugada':'Gol'}));
+  return [...goles,...(g.jugadas||[]).map(x=>({...x,nombre:TIPOS[x.tipo][1]}))].sort((a,b)=>a.marca-b.marca);
+}
+function botonJugada(j,titulo,detalle,alTocar){
+  const b=document.createElement('button');b.type='button';b.className='jugada';
+  b.innerHTML=`<i aria-hidden="true">${TIPOS[j.tipo][0]}</i><span>${esc(titulo)}<small>${esc(detalle)}</small></span><b aria-hidden="true">▶</b>`;
+  b.onclick=alTocar;return b;
+}
 function ficha(m){
   const g=m.g,d=document.createElement('div');d.className='partido';
   const pos=g.pos[0]+g.pos[1]||1,ter=g.tercios[0]+g.tercios[1]+g.tercios[2]||1,pc=(a,t)=>Math.round(100*a/t);
@@ -701,8 +736,9 @@ function ficha(m){
   const admin=llave&&shas[m.r];
   d.innerHTML=`<header class="tanteo"><small>${[torneoDe(m.r),edicionDe(m.r),jornadaDe(m.r),fecha(archivo(m.r))].filter(Boolean).map(esc).join(', ')}</small>${club(0)}<div class="final">${g.score[0]}<span>-</span>${g.score[1]}</div>${club(1)}</header>
 <div class="acc"></div><div class="repro"></div>
-<nav class="pest" role="tablist">${['Goles','Estadísticas','Jugadores',...admin?['Editar']:[]].map((n,i)=>`<button type="button" role="tab" aria-selected="${!i}">${n}</button>`).join('')}</nav>
+<nav class="pest" role="tablist">${['Goles','Destacadas','Estadísticas','Jugadores',...admin?['Editar']:[]].map((n,i)=>`<button type="button" role="tab" aria-selected="${!i}">${n}</button>`).join('')}</nav>
 <div class="hoja">${goles?`<ol class="goles">${goles}</ol>`:'<p class="nada">No hubo goles.</p>'}</div>
+<div class="hoja" hidden><div class="destacadas"></div></div>
 <div class="hoja" hidden>${barra('Posesión',pc(g.pos[0],pos),pc(g.pos[1],pos),'%')}${[['Tiros al arco','tiros'],['Pases','pases'],['Patadas','kicks']].map(([n,k])=>barra(n,suma(k,1),suma(k,2))).join('')}
 <h3>Dónde estuvo la pelota</h3><div class="zonas">${g.tercios.map((t,i)=>`<div style="background:rgba(183,243,74,${(t/ter*.5).toFixed(2)})"><b>${pc(t,ter)}%</b><small>${['Izquierda','Medio','Derecha'][i]}</small></div>`).join('')}</div></div>
 <div class="hoja" hidden><div class="ancho"><table><thead><tr><th>Jugador</th><th>Goles</th><th>Asist.</th><th>En contra</th><th>Patadas</th><th>Pases</th><th>Tiros</th></tr></thead><tbody>${jugadoresDe(1)}</tbody><tbody>${jugadoresDe(2)}</tbody></table></div>
@@ -747,6 +783,16 @@ function ficha(m){
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     };
     d.querySelector('.acc').append(b,dl);
+    // arranca la repetición unos segundos antes de la jugada
+    const verJugada=marca=>{
+      b.remove();d.querySelector('.repro').replaceChildren(caja);
+      reproducir(m.buf,m.g.inicio||0,caja,m.g.goles,m.eq,Math.max(0,marca-5000));
+      caja.scrollIntoView({behavior:'smooth',block:'nearest'});
+    };
+    const lista=jugadasDe(m.g),cajaJ=d.querySelector('.destacadas');
+    lista.forEach(j=>cajaJ.append(botonJugada(j,`${j.nombre} de ${j.autor}`,[j.min,j.asist&&'asistencia de '+j.asist].filter(Boolean).join(', '),()=>verJugada(j.marca))));
+    if(!lista.length)cajaJ.innerHTML='<p class="nada">No hubo jugadas destacadas.</p>';
+    if(m.salto!==undefined)verJugada(m.salto);
   }
 }
 // GitHub no renombra: se sube con el nombre nuevo y después se borra el anterior
@@ -874,8 +920,30 @@ function perfil(nombre){
   const d=hoja(`<div class="hero"><span class="avatar">${esc(t.name.charAt(0).toUpperCase())}</span><h2>${esc(t.name)}</h2><div class="clubes">${Object.entries(clubes).sort((a,b)=>b[1]-a[1]).map(([n,c])=>`<button type="button" data-eq="${esc(n)}">${escudo(n,'chico')}${esc(n)} <small>${c} PJ</small></button>`).join('')}</div></div>
 ${cifras([[t.pj,'partidos'],[t.goles,'goles'],[t.asist,'asistencias'],[pct(t.g,t.pj),'ganados']])}${balance(t)}
 <h3>Promedio por partido</h3>${cifras([['goles','Goles'],['asist','Asistencias'],['tiros','Tiros al arco'],['pases','Pases'],['kicks','Patadas'],['contra','Goles en contra']].map(([k,n])=>[prom(t[k],t.pj),n]))}
+<h3>Jugadas destacadas</h3><div class="tipos"></div><div class="destacadas"></div>
 <h3>Sus partidos</h3><div class="historial"></div>`);
+  destacadasJugador(d,t);
   historial(d,t.historial.map(h=>({m:h.m,lado:h.team-1,extra:`${h.goles} ${h.goles===1?'gol':'goles'}, ${h.asist} asist.`})));
+}
+// las jugadas de un jugador en todos sus partidos, con filtro por tipo
+function destacadasJugador(d,t){
+  const todas=[];
+  [...t.historial].sort((a,b)=>archivo(b.m.r).localeCompare(archivo(a.m.r))).forEach(({m})=>jugadasDe(m.g).forEach(j=>{
+    if(igual(j.autor,t.name)&&j.tipo!=='contra')todas.push({...j,m});
+    if(j.tipo==='gol'&&j.asist&&igual(j.asist,t.name))todas.push({...j,m,tipo:'asist',nombre:'Asistencia a '+j.autor});
+  }));
+  const tipos=d.querySelector('.tipos'),caja=d.querySelector('.destacadas');
+  let tipo='',cuantas=6;
+  const dibujar=()=>{
+    const l=todas.filter(j=>!tipo||j.tipo===tipo);
+    caja.replaceChildren(...l.slice(0,cuantas).map(j=>botonJugada(j,j.nombre,`${j.m.eq[0]} ${j.m.g.score[0]} - ${j.m.g.score[1]} ${j.m.eq[1]}, min ${j.min}`,()=>ir(()=>abrirPartido({...j.m,salto:j.marca})))));
+    if(!l.length)caja.innerHTML='<p class="nada">Todavía no tiene jugadas destacadas.</p>';
+    if(l.length>cuantas){const b=document.createElement('button');b.type='button';b.textContent='Ver más';b.onclick=()=>{cuantas+=10;dibujar()};caja.append(b)}
+    tipos.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===tipo));
+  };
+  tipos.innerHTML=[['','Todas'],['gol','Goles'],['asist','Asistencias'],['atajada','Atajadas'],['palo','Palos']].map(([k,n])=>`<button type="button" data-t="${k}">${n}</button>`).join('');
+  tipos.onclick=e=>{const b=e.target.closest('button');if(b){tipo=b.dataset.t;cuantas=6;dibujar()}};
+  dibujar();
 }
 function clubesDe(l){
   const t={};
@@ -892,15 +960,13 @@ function equiposLista(l){
   d.querySelector('.ver-escudos').onclick=()=>ir(escudos);
   vista='q';
 }
-// borde que hace contraste con el número: claro si el número es oscuro y oscuro si es claro
-function borde(n){return .299*(n>>16&255)+.587*(n>>8&255)+.114*(n&255)<140?'#ffffff':'#05080f'}
 // dibujo de la camiseta, con las mismas franjas y ángulo que se ven en la repetición
 let nsvg=0;
 function remera(c){
   const id='rem'+nsvg++,hex=n=>'#'+n.toString(16).padStart(6,'0'),ancho=80/c.inner.length;
   const forma='M32 8 L4 24 L14 44 L24 39 V92 H76 V39 L86 44 L96 24 L68 8 Q50 24 32 8 Z';
   const franjas=c.inner.map((f,i)=>{const x=i?10+i*ancho:-50,fin=i===c.inner.length-1?150:10+(i+1)*ancho+.5;return `<rect x="${x}" y="-50" width="${fin-x}" height="200" fill="${hex(f)}"/>`}).join('');
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${id}"><path d="${forma}"/></clipPath><g clip-path="url(#${id})"><g transform="rotate(${c.angle*180/128} 50 50)">${franjas}</g></g><path d="${forma}" fill="none" stroke="#8b97a8" stroke-width="1.5"/><text x="50" y="60" text-anchor="middle" font-size="24" font-weight="900" stroke="${borde(c.text)}" stroke-width="4" stroke-linejoin="round" paint-order="stroke" fill="${hex(c.text)}">10</text></svg>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${id}"><path d="${forma}"/></clipPath><g clip-path="url(#${id})"><g transform="rotate(${c.angle*180/128} 50 50)">${franjas}</g></g><path d="${forma}" fill="none" stroke="#8b97a8" stroke-width="1.5"/><text x="50" y="60" text-anchor="middle" font-size="24" font-weight="900" fill="${hex(c.text)}">10</text></svg>`;
 }
 // todas las camisetas de un club, sacadas de todos sus partidos (sin importar los filtros)
 function camisetas(nombre){
@@ -1011,7 +1077,7 @@ $('#file').onchange=async e=>{
 (async()=>{
   const user=location.hostname.split('.')[0],carpeta=location.pathname.split('/')[1];
   repo=REPO||(location.hostname.endsWith('github.io')?user+'/'+(carpeta&&!carpeta.includes('.')?carpeta:location.hostname):'');
-  if(!repo){cargando=false;pintar();$('#msg').textContent='Subilo a GitHub Pages para ver el archivo. Mientras tanto podés probar un replay.';return}
+  if(!repo){cargando=false;pintar();listo();$('#msg').textContent='Subilo a GitHub Pages para ver el archivo. Mientras tanto podés probar un replay.';return}
   try{
     const r=await fetch(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`,{cache:'no-store'});
     if(!r.ok)throw 0;
@@ -1020,7 +1086,7 @@ $('#file').onchange=async e=>{
     arbol.forEach(f=>shas[f.path]=f.sha);
     archivos=arbol.map(f=>f.path).sort((a,b)=>archivo(b).localeCompare(archivo(a)));
     cargar();
-  }catch(e){cargando=false;pintar();$('#msg').textContent='No pude leer la carpeta "partidos" del repositorio.'}
+  }catch(e){cargando=false;pintar();listo();$('#msg').textContent='No pude leer la carpeta "partidos" del repositorio.'}
 })();
 </script>
 </body>
