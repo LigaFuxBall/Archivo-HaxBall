@@ -18,7 +18,7 @@ function analizar(API,data){return new Promise((ok,mal)=>{try{
       const contra=u.team!==team,as=!contra&&toques[1]&&toques[1].team===team?toques[1]:null;
       if(contra)u.contra++;else u.goles++;if(as)as.asist++;
       const t=Math.floor(r.state.gameState.timeElapsed);
-      g.goles.push({team,autor:u.name,contra,asist:as&&as.name,min:Math.floor(t/60)+':'+String(t%60).padStart(2,'0')});
+      g.goles.push({marca:r.getTime(),team,autor:u.name,contra,asist:as&&as.name,min:Math.floor(t/60)+':'+String(t%60).padStart(2,'0')});
     },
     onGameTick:()=>{
       const s=r.state.gameState;if(!g||!s)return;
