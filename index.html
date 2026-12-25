@@ -329,6 +329,7 @@ button:active{transform:scale(.92)}
 #carga .riel{width:min(260px,70vw);height:6px;border-radius:9px;background:var(--line);overflow:hidden}
 #carga .riel i{display:block;width:0;height:100%;background:var(--ac);transition:width .3s}
 #carga small{color:var(--mut)}
+#lista .grupo{grid-column:1/-1;width:100%;margin:10px 0 0;text-align:center;font:600 .9rem Unbounded,sans-serif}
 </style>
 </head>
 <body>
@@ -344,7 +345,7 @@ button:active{transform:scale(.92)}
 <div class="acciones"><button id="tr">📊 Resumen de estos partidos</button><button id="limpiar">✕ Borrar filtros</button><label class="suelto">Probar un replay suelto<input id="file" type="file" accept=".hbr2"></label></div>
 </div>
 </section>
-<section id="medio"><div id="numeros"></div><div class="cab"><span id="n"></span><button id="orden">Recientes</button></div><div id="lista"><div class="hueso"></div><div class="hueso"></div></div></section>
+<section id="medio"><div id="numeros"></div><div class="cab"><span id="n"></span><button id="orden">Desde el primero</button></div><div id="lista"><div class="hueso"></div><div class="hueso"></div></div></section>
 <div id="fondo" hidden></div>
 <section id="costado" aria-label="Detalle"><button id="cerrar" type="button" aria-label="Cerrar">✕</button><button id="volver" type="button" hidden>← Volver</button><div id="det"><div id="admin" hidden>
 <form id="entrar"><p>Pegá tu llave de GitHub. Queda guardada solo en este navegador.</p><input id="llave" type="password" placeholder="github_pat_…" required> <button>Entrar</button></form>
@@ -377,7 +378,7 @@ if($('#carga strong'))$('#carga strong').textContent=NOMBRE;
 // "fecha - Equipo rojo vs Equipo azul.hbr2" -> nombres y logos/Equipo.png
 const equipos=t=>{const x=t.replace(/\.hbr2$/i,'').split(' - ').pop().split(' vs ');return x.length===2?x.map(e=>e.trim()):null};
 const logo=n=>`<img class="logo" src="${srcActual(n)}" alt="" onerror="this.remove()">`;
-let archivos=[],partidos=[],vista='f',repo='',llave='',antiguos=false,sel=null,turno=0;
+let archivos=[],partidos=[],vista='f',repo='',llave='',antiguos=true,sel=null,turno=0;
 const locales={},memoria={},shas={};
 try{llave=localStorage.getItem('hx-llave')||''}catch(e){}
 // se borran los análisis viejos para que no ocupen lugar
@@ -393,9 +394,11 @@ const esJornada=c=>/^Fecha \d+$/i.test(c);
 const edicionDe=r=>r.split('/').slice(2,-1).find(c=>!esJornada(c))||'';
 const jornadaDe=r=>r.split('/').slice(2,-1).find(esJornada)||'';
 const orden=(a,b)=>a.localeCompare(b,'es',{numeric:true});
+// valores sin repetir, según cuándo se jugó su primer partido
+const cronologico=(l,de)=>[...new Set([...l].sort((a,b)=>orden(archivo(a),archivo(b))).map(de).filter(Boolean))];
 function ediciones(){
   const e=$('#edi'),v=e.value,t=$('#torneo').value,l=archivos.filter(a=>!t||torneoDe(a)===t);
-  const n=[...new Set(l.map(edicionDe).filter(Boolean))].sort(orden);
+  const n=cronologico(l,edicionDe);
   e.replaceChildren(new Option('Todas las ediciones',''),...n.map(x=>new Option(x,x)),new Option('Sin edición','/'));
   e.value=v==='/'||n.includes(v)?v:'';
   const j=$('#jor'),vj=j.value,ed=e.value,nj=[...new Set(l.filter(a=>!ed||(edicionDe(a)||'/')===ed).map(jornadaDe).filter(Boolean))].sort(orden);
@@ -431,7 +434,7 @@ async function datos(r){
 }
 async function cargar(){
   const mio=++turno,lista=[],fallos=[],vacios=[];cargando=true;avance(.05);
-  const n=[...new Set(archivos.map(torneoDe))].sort(),v=$('#torneo').value;
+  const n=cronologico(archivos,torneoDe),v=$('#torneo').value;
   $('#torneo').replaceChildren(new Option('Todas las ligas',''),...n.map(x=>new Option(x,x)));$('#torneo').value=n.includes(v)?v:'';
   $('#ligas').replaceChildren(...n.map(x=>new Option(x)));ediciones();
   for(const [i,r] of archivos.entries()){
@@ -480,7 +483,9 @@ function filtrados(){
     &&(!val('as')||g.goles.some(x=>String(x.asist||'').toLowerCase()===val('as')))
     &&(!val('ju')||g.jug.some(p=>p.name.toLowerCase()===val('ju')));
   });
-  return antiguos?l.reverse():l;
+  // cronológico: por día y, dentro del mismo día, por número de fecha
+  l.sort((a,b)=>archivo(a.r).slice(0,10).localeCompare(archivo(b.r).slice(0,10))||orden(jornadaDe(a.r),jornadaDe(b.r)));
+  return antiguos?l:l.reverse();
 }
 let espera;
 function abrirPartido(m){
@@ -494,6 +499,16 @@ function abrirPartido(m){
     }catch(e){cerrar();$('#msg').textContent='Error: '+e.message}
   })();
 }
+// junta los partidos de cada liga y edición bajo un solo título, sin cambiar el orden entre ellos
+function porEdicion(l){
+  const grupos=new Map();
+  for(const m of l){
+    const t=[torneoDe(m.r),edicionDe(m.r)].filter(Boolean).join(', ');
+    if(!grupos.has(t))grupos.set(t,[]);
+    grupos.get(t).push(m);
+  }
+  return [...grupos].flatMap(([t,partidos])=>[t,...partidos]);
+}
 function pintar(){
   const l=filtrados();
   // cuántos filtros hay puestos, para verlo aunque el menú esté escondido
@@ -501,11 +516,11 @@ function pintar(){
   $('#nf').textContent=puestos;$('#nf').hidden=!puestos;
   $('#cuenta').textContent=`Mostrando ${l.length} de ${partidos.length}`;$('#n').textContent='Partidos';
   numeros(l);
-  if(!cargando||l.length)$('#lista').replaceChildren(...l.map((m,i)=>{
+  if(!cargando||l.length)$('#lista').replaceChildren(...porEdicion(l).map((m,i)=>{
+    if(typeof m==='string'){const h=document.createElement('h3');h.className='grupo';h.textContent=m;return h}
     const b=document.createElement('button'),{r,g,eq}=m,id=r+m.k;b.className='p'+(sel===id?' on':'');
     if(!vistas.has(id)){vistas.add(id);b.classList.add('nueva');b.style.animationDelay=Math.min(i,8)*60+'ms';b.onanimationend=()=>b.classList.remove('nueva')}
-    const de=[torneoDe(r)==='Sin torneo'?'':torneoDe(r),jornadaDe(r)].filter(Boolean).join(', ');
-    b.innerHTML=`${de?`<small class="jornada">${esc(de)}</small>`:''}<div class="eq">${club(eq[0])}<span class="res">${g.score[0]} - ${g.score[1]}</span>${club(eq[1])}</div>`;
+    b.innerHTML=`${jornadaDe(r)?`<small class="jornada">${esc(jornadaDe(r))}</small>`:''}<div class="eq">${club(eq[0])}<span class="res">${g.score[0]} - ${g.score[1]}</span>${club(eq[1])}</div>`;
     b.onclick=async()=>{
       pila=[];b.classList.add('on','cargando');
       ir(()=>abrirPartido(m));await espera;b.classList.remove('cargando');
@@ -1039,7 +1054,7 @@ addEventListener('pointerdown',e=>{
   b.style.overflow='hidden';o.className='onda';o.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-c.left-d/2}px;top:${e.clientY-c.top-d/2}px`;
   b.append(o);setTimeout(()=>o.remove(),600);
 });
-$('#orden').onclick=()=>{antiguos=!antiguos;$('#orden').textContent=antiguos?'Antiguos':'Recientes';pintar()};
+$('#orden').onclick=()=>{antiguos=!antiguos;$('#orden').textContent=antiguos?'Desde el primero':'Desde el último';pintar()};
 $('#entrar').onsubmit=async e=>{
   e.preventDefault();llave=$('#llave').value.trim();
   try{
