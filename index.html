@@ -279,6 +279,38 @@ button:active{transform:scale(.92)}
 .evolucion figure:hover img{transform:scale(1.25)}
 .evolucion .hoy>div{border-color:var(--ac);box-shadow:0 0 24px #b7f34a33}
 .evolucion figcaption{margin-top:8px;color:var(--mut);font-size:.85rem}
+/* barra de desplazamiento fina */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent;margin:14px 0}
+::-webkit-scrollbar-thumb{background:#8b97a855;border-radius:9px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:var(--ac);background-clip:padding-box}
+::-webkit-scrollbar-button{display:none}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#8b97a855 transparent}}
+/* reproductor en una sola barra */
+.video .ctl{display:flex;flex-wrap:nowrap;gap:2px;margin:10px 0 0;padding:6px 8px;border-radius:14px;background:#151b24}
+.video .ctl button{flex:none;display:grid;place-items:center;min-width:36px;height:36px;padding:0 6px;background:none;font-size:.85rem;font-weight:600}
+.video .ctl button:hover{background:var(--hover);box-shadow:none}
+.video .ctl svg{width:20px;height:20px;fill:currentColor}
+.video .ctl [data-a=play]{background:var(--ac);color:#0d1117;border-radius:50%}
+.video .ctl input{flex:1;min-width:60px;height:18px;margin:0 10px;background:none;box-shadow:none;appearance:none;-webkit-appearance:none;cursor:pointer}
+.video .ctl input::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(90deg,var(--ac) var(--p,0%),#2c3648 var(--p,0%))}
+.video .ctl input::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-4.5px;border-radius:50%;background:#fff;transition:transform .2s}
+.video .ctl input:hover::-webkit-slider-thumb{transform:scale(1.35)}
+.video .ctl input::-moz-range-track{height:4px;border-radius:9px;background:#2c3648}
+.video .ctl input::-moz-range-progress{height:4px;border-radius:9px;background:var(--ac)}
+.video .ctl input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:#fff}
+.reloj{font-size:.85rem;margin-right:6px}
+@media(max-width:700px){.video .ctl{flex-wrap:wrap;justify-content:center}.video .ctl input{order:-1;flex:1 0 70%;margin:0 4px}.reloj{order:-1;align-self:center}}
+/* pantalla completa: la cancha ocupa todo y los controles van encima */
+.video:fullscreen,.video.full{padding:0}
+.video.full{overflow:hidden}
+.video:fullscreen .lienzo canvas,.video.full .lienzo canvas{border-radius:0}
+.video:fullscreen .hud,.video.full .hud{padding-top:10px}
+.video:fullscreen .mandos,.video.full .mandos{position:absolute;left:0;right:0;bottom:0;padding:30px 12px 12px;background:linear-gradient(transparent,#000c);transition:opacity .4s,transform .4s}
+.video:fullscreen .lupa,.video.full .lupa{top:8px;bottom:auto;transition:opacity .4s}
+.video.quieto,.video.quieto canvas{cursor:none!important}
+.video.quieto .mandos{opacity:0;transform:translateY(20px);pointer-events:none}
+.video.quieto .lupa{opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
@@ -322,7 +354,7 @@ const API=abcHaxballAPI(window);
 document.title=$('h1').lastChild.textContent=NOMBRE;
 // "fecha - Equipo rojo vs Equipo azul.hbr2" -> nombres y logos/Equipo.png
 const equipos=t=>{const x=t.replace(/\.hbr2$/i,'').split(' - ').pop().split(' vs ');return x.length===2?x.map(e=>e.trim()):null};
-const logo=n=>`<img class="logo" src="logos/${encodeURIComponent(n)}.png" alt="" onerror="this.remove()">`;
+const logo=n=>`<img class="logo" src="${srcActual(n)}" alt="" onerror="this.remove()">`;
 let archivos=[],partidos=[],vista='f',repo='',llave='',antiguos=false,sel=null,turno=0;
 const locales={},memoria={},shas={};
 try{llave=localStorage.getItem('hx-llave')||''}catch(e){}
@@ -442,17 +474,23 @@ function pintar(){
 // reproductor: lee el replay en vivo y dibuja la cancha
 let rep=null,cuadro=0;
 function parar(){cancelAnimationFrame(cuadro);if(rep){rep.destroy();rep=null}}
+// íconos del reproductor
+const ico=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICO={play:ico('<path d="M8 5v14l11-7z"/>'),pausa:ico('<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>'),
+  antes:ico('<path d="M6 5h2.5v14H6zM19 5v14l-9.5-7z"/>'),despues:ico('<path d="M15.500 5H18v14h-2.500zM5 5v14l9.500-7z"/>'),
+  inicio:ico('<path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/>'),
+  full:ico('<path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/>')};
 function reproducir(buf,inicio,caja,goles,eq){
   const marcas=goles.map(g=>g.marca);
   parar();
   caja.className='video';caja.tabIndex=0;
   const bt=(a,t,n)=>`<button data-a="${a}" title="${n}" aria-label="${n}">${t}</button>`;
-  caja.innerHTML=`<div class="hud"><span class="r">${esc(eq[0])}</span><strong>0 : 0</strong><span class="b">${esc(eq[1])}</span></div><div class="aviso"></div><div class="lienzo"><canvas></canvas><div class="lupa">${bt('menos','−','Alejar')}${bt('todo','Ver todo','Ver toda la cancha')}${bt('mas','+','Acercar')}</div></div><div class="seguir" aria-label="Seguir a"></div><div class="ctl"><input type="range" min="0" value="0" aria-label="Posición"><span></span></div><div class="botones">${bt('g-1','⏮','Gol anterior')}${bt('-10','-10s','Atrás 10 segundos')}${bt('-3','-3s','Atrás 3 segundos')}${bt('play','⏸','Pausar o seguir')}${bt('3','+3s','Adelantar 3 segundos')}${bt('10','+10s','Adelantar 10 segundos')}${bt('g1','⏭','Gol siguiente')}</div><div class="botones">${bt('ini','↺','Desde el principio')}${bt('vel','1x','Velocidad')}${bt('full','⛶','Pantalla completa')}</div>`;
-  const c=caja.querySelector('canvas'),x=c.getContext('2d'),boton=a=>caja.querySelector(`[data-a="${a}"]`),play=boton('play'),vel=boton('vel'),barra=caja.querySelector('input'),reloj=caja.querySelector('.ctl span'),marcador=caja.querySelector('.hud strong'),aviso=caja.querySelector('.aviso');
+  caja.innerHTML=`<div class="hud"><span class="r">${esc(eq[0])}</span><strong>0 : 0</strong><span class="b">${esc(eq[1])}</span></div><div class="aviso"></div><div class="lienzo"><canvas></canvas><div class="lupa">${bt('menos','−','Alejar')}${bt('todo','Ver todo','Ver toda la cancha')}${bt('mas','+','Acercar')}</div></div><div class="mandos"><div class="seguir" aria-label="Seguir a"></div><div class="ctl">${bt('play',ICO.pausa,'Pausar o seguir')}${bt('g-1',ICO.antes,'Gol anterior')}${bt('-10','-10','Atrás 10 segundos')}${bt('-3','-3','Atrás 3 segundos')}${bt('3','+3','Adelantar 3 segundos')}${bt('10','+10','Adelantar 10 segundos')}${bt('g1',ICO.despues,'Gol siguiente')}<input type="range" min="0" value="0" aria-label="Posición"><time class="reloj"></time>${bt('ini',ICO.inicio,'Desde el principio')}${bt('vel','1x','Velocidad')}${bt('full',ICO.full,'Pantalla completa')}</div></div>`;
+  const c=caja.querySelector('canvas'),x=c.getContext('2d'),boton=a=>caja.querySelector(`[data-a="${a}"]`),play=boton('play'),vel=boton('vel'),barra=caja.querySelector('input'),reloj=caja.querySelector('.reloj'),marcador=caja.querySelector('.hud strong'),aviso=caja.querySelector('.aviso');
   rep=API.Replay.read(new Uint8Array(buf),{},{});
   const r=rep;let v=1,andando=true,moviendo=false,estela=[];
   barra.max=r.length();r.setTime(inicio);r.setSpeed(1);
-  play.onclick=()=>{andando=!andando;play.textContent=andando?'⏸':'▶';r.setSpeed(andando?v:0)};
+  play.onclick=()=>{andando=!andando;play.innerHTML=andando?ICO.pausa:ICO.play;r.setSpeed(andando?v:0)};
   const ir=t=>{r.setTime(Math.max(0,Math.min(r.length(),t)));estela=[]};
   // al saltar a un gol se arranca 4 segundos antes
   const gol=dir=>{const l=marcas.map(t=>Math.max(0,t-4000)),ya=r.getTime();const t=dir>0?l.find(t=>t>ya+500):[...l].reverse().find(t=>t<ya-2000);if(t!==undefined)ir(t)};
@@ -504,6 +542,18 @@ function reproducir(buf,inicio,caja,goles,eq){
     const p=r.state.players.find(p=>p.disc&&p.team.id&&Math.hypot(p.disc.pos.x-mx,p.disc.pos.y-my)<p.disc.radius+8);
     if(p)seguir(p.id);else play.onclick();
   };
+  let reposo=0;
+  const mandos=caja.querySelector('.mandos');
+  const despertar=()=>{
+    caja.classList.remove('quieto');clearTimeout(reposo);
+    reposo=setTimeout(()=>{
+      const grande=document.fullscreenElement===caja||caja.classList.contains('full');
+      // si el mouse está apoyado sobre los controles, se quedan
+      if(grande&&!(matchMedia('(hover:hover)').matches&&mandos.matches(':hover')))caja.classList.add('quieto');
+    },2500);
+  };
+  caja.onpointermove=caja.onpointerdown=caja.onfullscreenchange=despertar;
+  caja.addEventListener('keydown',despertar);boton('full').addEventListener('click',despertar);
   caja.onkeydown=e=>{const a={' ':'play',ArrowLeft:'-3',ArrowRight:'3',f:'full','+':'mas','-':'menos','0':'todo'}[e.key];if(a&&!(e.key===' '&&e.target.tagName==='BUTTON')){e.preventDefault();boton(a).onclick()}};
   vel.onclick=()=>{v=v===4?0.5:v*2;vel.textContent=v+'x';if(andando)r.setSpeed(v)};
   barra.oninput=()=>moviendo=true;
@@ -512,6 +562,7 @@ function reproducir(buf,inicio,caja,goles,eq){
   (function dibujar(){
     cuadro=requestAnimationFrame(dibujar);
     if(!moviendo)barra.value=r.getTime();
+    barra.style.setProperty('--p',100*barra.value/(barra.max||1)+'%');
     const st=r.state.stadium,j=r.state.gameState,w=st.width||420,h=st.height||200;
     const bola0=j?.physicsState.discs[0]||{cMask:63,cGroup:193},choca=o=>(o.cMask&bola0.cGroup)&&(o.cGroup&bola0.cMask);
     // límites reales: líneas de gol y paredes de arriba y abajo donde rebota la pelota
@@ -683,24 +734,43 @@ function totales(l){
   return Object.values(t).sort((a,b)=>b.goles-a.goles||b.asist-a.asist);
 }
 const prom=(v,n)=>(v/(n||1)).toFixed(2);
-// escudos viejos: logos/historia/Equipo/Edición.png (se detectan solos al leer el repositorio)
-let viejos={};
+// escudos: se detectan solos al leer el repositorio, con cualquier orden de carpetas
+let viejos={},actuales={};
+const clave=t=>t.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+const url=(ruta,sha)=>ruta.split('/').map(encodeURIComponent).join('/')+'?v='+String(sha).slice(0,8);
+const esEdicion=t=>/edici[oó]n|temporada|^(ed\.?|t)?\s*\d{1,2}$/i.test(t.normalize('NFC'));
 function leerEscudos(arbol){
-  viejos={};
+  viejos={};actuales={};
   for(const f of arbol){
-    const m=f.path.match(/^logos\/historia\/([^/]+)\/([^/]+)\.(png|jpe?g|webp|gif)$/i);if(!m)continue;
-    (viejos[m[1].toLowerCase()]??={name:m[1],l:[]}).l.push({ed:m[2],ruta:f.path});
+    const m=f.path.match(/^(.*)\/([^/]+)\.(png|jpe?g|webp|gif|svg)$/i);if(!m||/^partidos\//i.test(f.path))continue;
+    const todas=m[1].split('/'),base=m[2].normalize('NFC').trim();
+    const esRaiz=c=>/^(logos?|escudos?|historia|historial|viejos|antiguos)$/i.test(c.trim());
+    if(!todas.some(c=>esRaiz(c)||esEdicion(c)))continue;
+    const c=todas.filter(x=>!esRaiz(x)).map(x=>x.normalize('NFC').trim());
+    let equipo,ed;
+    if(c.length){
+      // Edición/Equipo.png o Equipo/Edición.png
+      const e=c.find(esEdicion);
+      if(e){equipo=c.find(x=>x!==e)||base;ed=e}else{equipo=c.at(-1);ed=base}
+    }else{
+      // "Equipo Edición 2.png" suelto es un escudo viejo; "Equipo.png" es el actual
+      const s=base.match(/^(.+?)[\s_-]+((edici[oó]n|temporada)\s*\d+)$/i);
+      if(!s){actuales[clave(base)]=url(f.path,f.sha);continue}
+      equipo=s[1];ed=s[2];
+    }
+    (viejos[clave(equipo)]??={name:equipo,l:[]}).l.push({ed,src:url(f.path,f.sha)});
   }
   Object.values(viejos).forEach(v=>v.l.sort((a,b)=>orden(a.ed,b.ed)));
 }
+const srcActual=n=>actuales[clave(n)]||`logos/${encodeURIComponent(n)}.png`;
 function linea(nombre){
-  const v=viejos[nombre.toLowerCase()];if(!v)return'';
+  const v=viejos[clave(nombre)];if(!v)return'';
   const paso=(src,texto,clase='')=>`<figure class="${clase}"><div><img src="${src}" alt="Escudo de ${esc(nombre)}, ${esc(texto)}" loading="lazy" onerror="this.replaceWith('?')"></div><figcaption>${esc(texto)}</figcaption></figure>`;
-  return `<div class="evolucion">${v.l.map(x=>paso(x.ruta.split('/').map(encodeURIComponent).join('/'),x.ed)).join('')}${paso(`logos/${encodeURIComponent(nombre)}.png`,'Actual','hoy')}</div>`;
+  return `<div class="evolucion">${v.l.map(x=>paso(x.src,x.ed)).join('')}${paso(srcActual(nombre),'Actual','hoy')}</div>`;
 }
 function escudos(){
   const l=Object.values(viejos).sort((a,b)=>orden(a.name,b.name));
-  hoja(`<h2>Evolución de escudos</h2>${l.map(v=>`<h3><button type="button" class="enlace" data-eq="${esc(v.name)}">${esc(v.name)}</button></h3>${linea(v.name)}`).join('')||'<p class="nada">Todavía no hay escudos viejos. Subilos a logos/historia/Nombre del equipo/Edición 1.png</p>'}`);
+  hoja(`<h2>Evolución de escudos</h2>${l.map(v=>`<h3><button type="button" class="enlace" data-eq="${esc(v.name)}">${esc(v.name)}</button></h3>${linea(v.name)}`).join('')||`<p class="nada">No encontré escudos viejos en el repositorio. Van en logos/historia/Nombre del equipo/Edición 1.png</p><p class="nada">Imágenes que sí encontré en logos: ${Object.keys(actuales).map(esc).join(', ')||'ninguna'}.</p>`}`);
 }
 // perfiles de jugadores y de equipos (usan los partidos que dejan pasar los filtros)
 let pila=[];
