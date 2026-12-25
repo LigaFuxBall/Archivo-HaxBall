@@ -2,8 +2,12 @@ function analizar(API,data){return new Promise((ok,mal)=>{try{
   const juegos=[];let g=null,r,toques=[],tiro=null;
   // a velocidad máxima getTime() se atrasa: el momento exacto sale del número de cuadro
   const ms=()=>r.getCurrentFrameNo()*1000/60;
+  // camiseta que tiene puesta un equipo (las de fábrica, roja y azul lisas, no cuentan)
+  const camiseta=team=>{const t=r.state.teamColors?.[team];if(!t?.inner?.length)return null;
+    const c={angle:t.angle||0,text:t.text??0xffffff,inner:[...t.inner]};
+    return c.inner.length===1&&c.inner[0]===(team===1?0xE56E56:0x5689E5)?null:c};
   const fin=()=>{if(g&&g.ticks){g.jug=Object.values(g.map).sort((a,b)=>a.team-b.team);juegos.push(g)}g=null};
-  const nuevo=()=>{fin();const s=r.state.stadium;g={score:[0,0],pos:[0,0],tercios:[0,0,0],goles:[],map:{},ticks:0,w:s.width||420,h:s.height||200};toques=[];tiro=null;g.inicio=ms()};
+  const nuevo=()=>{fin();const s=r.state.stadium;g={cam:[{},{}],score:[0,0],pos:[0,0],tercios:[0,0,0],goles:[],map:{},ticks:0,w:s.width||420,h:s.height||200};toques=[];tiro=null;g.inicio=ms()};
   const jug=id=>{const p=r.state.players.find(p=>p.id===id);if(!p||!p.team.id)return null;
     return g.map[p.name+p.team.id]??={name:p.name,team:p.team.id,goles:0,asist:0,contra:0,kicks:0,pases:0,tiros:0,mapa:[]}};
   const toca=id=>{if(!g)return;const p=jug(id);if(!p||toques[0]===p)return;
@@ -31,6 +35,8 @@ function analizar(API,data){return new Promise((ok,mal)=>{try{
           if(t>0&&y>Math.min(rival.p0.y,rival.p1.y)&&y<Math.max(rival.p0.y,rival.p1.y))tiro.tiros++}
         tiro=null}
       if(s.state!==1)return;
+      // se mira una vez por segundo, por si cambian de camiseta durante el partido
+      if(g.ticks%60===0)for(const i of [0,1]){const c=camiseta(i+1);if(c)g.cam[i][c.angle+'|'+c.text+'|'+c.inner]=c}
       g.ticks++;
       if(toques[0])g.pos[toques[0].team-1]++;
       g.tercios[x<-g.w/3?0:x>g.w/3?2:1]++;

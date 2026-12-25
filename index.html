@@ -235,6 +235,9 @@ button:active{transform:scale(.92)}
 .video:fullscreen .lienzo canvas,.video.full .lienzo canvas{flex:1;height:0;min-height:0;max-height:none;aspect-ratio:auto!important}
 .video.full{overflow:auto}
 /* perfiles */
+.grilla.camisetas{grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr))}
+.camiseta{display:grid;justify-items:center;align-content:start;gap:6px;padding:18px 12px;border:1px solid var(--line);border-radius:20px;text-align:center}
+.camiseta svg{width:110px;height:110px}
 #volver{position:sticky;top:10px;float:left;margin:10px 0 0 10px;z-index:2;background:var(--hover)}
 .perfil h2{margin:0;text-align:center;font:900 1.7rem Unbounded,sans-serif;overflow-wrap:anywhere}
 .perfil h3{margin:10px 0 -8px}
@@ -343,7 +346,7 @@ button:active{transform:scale(.92)}
 <script src="https://cdn.jsdelivr.net/npm/json5@2.2.3/dist/index.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/node-haxball@2.3.1/src/api.js"></script>
-<script src="stats.js?v=3"></script>
+<script src="stats.js?v=4"></script>
 <script>
 // Si usás un dominio propio, escribí acá "usuario/repo"
 const REPO='';
@@ -359,6 +362,8 @@ const logo=n=>`<img class="logo" src="${srcActual(n)}" alt="" onerror="this.remo
 let archivos=[],partidos=[],vista='f',repo='',llave='',antiguos=false,sel=null,turno=0;
 const locales={},memoria={},shas={};
 try{llave=localStorage.getItem('hx-llave')||''}catch(e){}
+// se borran los análisis viejos para que no ocupen lugar
+try{Object.keys(localStorage).filter(k=>k.startsWith('hx4:')).forEach(k=>localStorage.removeItem(k))}catch(e){}
 const archivo=r=>r.split('/').pop().replace(/\.hbr2$/i,'');
 // el título se muestra sin la fecha
 const sinFecha=t=>t.replace(/\.hbr2$/i,'').replace(/^\d{1,4}[-_.]\d{1,2}[-_.]\d{1,4}[\s_-]*/,'');
@@ -399,7 +404,7 @@ const ordenar=()=>archivos.sort((a,b)=>archivo(b).localeCompare(archivo(a)));
 const panel=()=>{$('#admin').hidden=vista!=='a';$('#entrar').hidden=!!llave;$('#subir').hidden=!llave};
 async function datos(r){
   if(memoria[r])return memoria[r];
-  const k='hx4:'+r+':'+shas[r];
+  const k='hx5:'+r+':'+shas[r];
   try{const v=localStorage.getItem(k);if(v)return memoria[r]=JSON.parse(v)}catch(e){}
   const j=await analizar(API,new Uint8Array(await bajar(r)));
   // se guarda sin los mapas de calor para que ocupe poco
@@ -667,8 +672,12 @@ function reproducir(buf,inicio,caja,goles,eq){
       const paso=2*d.radius/franjas.length;
       franjas.forEach((f,i)=>{x.fillStyle=hex(f);x.fillRect(-d.radius+i*paso,-d.radius,paso+1,2*d.radius)});
       x.restore();
-      x.save();x.font=`900 ${d.radius}px Outfit,sans-serif`;x.textBaseline='middle';x.fillStyle=hex(t?.text??0xffffff);
-      x.fillText(p.headlessAvatar??p.avatar??String(p.avatarNumber??''),d.pos.x,d.pos.y+1);x.restore();
+      x.save();x.font=`900 ${d.radius}px Outfit,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji"`;x.textBaseline='middle';x.fillStyle=hex(t?.text??0xffffff);
+      // || y no ??: un avatar vacío no tiene que tapar al emoji ni al número
+      const puesto=p.headlessAvatar||p.avatar||String(p.avatarNumber??'');
+      // los emojis van tal cual; a letras y números se les pone borde para que se lean
+      if(!/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(puesto)){x.lineWidth=d.radius*.25;x.lineJoin='round';x.strokeStyle=borde(t?.text??0xffffff);x.strokeText(puesto,d.pos.x,d.pos.y+1)}
+      x.fillText(puesto,d.pos.x,d.pos.y+1);x.restore();
       luz(color,pega?26:12);aro(d.pos.x,d.pos.y,d.radius,pega?'#fff':color,3);
       if(p.id===cam.sigue){luz('#b7f34a',14);aro(d.pos.x,d.pos.y,d.radius+6,'#b7f34a',2.5)}
       luz('#000',4);x.fillStyle='#fff';x.fillText(p.name,d.pos.x,d.pos.y-d.radius-8);
@@ -883,6 +892,30 @@ function equiposLista(l){
   d.querySelector('.ver-escudos').onclick=()=>ir(escudos);
   vista='q';
 }
+// borde que hace contraste con el número: claro si el número es oscuro y oscuro si es claro
+function borde(n){return .299*(n>>16&255)+.587*(n>>8&255)+.114*(n&255)<140?'#ffffff':'#05080f'}
+// dibujo de la camiseta, con las mismas franjas y ángulo que se ven en la repetición
+let nsvg=0;
+function remera(c){
+  const id='rem'+nsvg++,hex=n=>'#'+n.toString(16).padStart(6,'0'),ancho=80/c.inner.length;
+  const forma='M32 8 L4 24 L14 44 L24 39 V92 H76 V39 L86 44 L96 24 L68 8 Q50 24 32 8 Z';
+  const franjas=c.inner.map((f,i)=>{const x=i?10+i*ancho:-50,fin=i===c.inner.length-1?150:10+(i+1)*ancho+.5;return `<rect x="${x}" y="-50" width="${fin-x}" height="200" fill="${hex(f)}"/>`}).join('');
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${id}"><path d="${forma}"/></clipPath><g clip-path="url(#${id})"><g transform="rotate(${c.angle*180/128} 50 50)">${franjas}</g></g><path d="${forma}" fill="none" stroke="#8b97a8" stroke-width="1.5"/><text x="50" y="60" text-anchor="middle" font-size="24" font-weight="900" stroke="${borde(c.text)}" stroke-width="4" stroke-linejoin="round" paint-order="stroke" fill="${hex(c.text)}">10</text></svg>`;
+}
+// todas las camisetas de un club, sacadas de todos sus partidos (sin importar los filtros)
+function camisetas(nombre){
+  const t={};
+  [...partidos].sort((a,b)=>archivo(a.r).localeCompare(archivo(b.r))).forEach(m=>m.eq.forEach((n,i)=>{
+    if(!igual(n,nombre))return;
+    for(const [k,c] of Object.entries(m.g.cam?.[i]||{})){
+      const x=t[k]??={c,primero:m,rival:m.eq[1-i],partidos:new Set(),de:new Set()};
+      x.partidos.add(m.r+m.k);x.de.add([torneoDe(m.r),edicionDe(m.r)].filter(Boolean).join(', '));
+    }
+  }));
+  const l=Object.values(t).reverse();
+  const d=hoja(`<div class="hero">${escudo(nombre,'grande')}<h2>Camisetas de ${esc(nombre)}</h2></div><div class="grilla camisetas">${l.map(x=>`<div class="camiseta">${remera(x.c)}${[...x.de].map(e=>`<b>${esc(e)}</b>`).join('')}<small>${['Estrenada',fecha(archivo(x.primero.r))&&'el '+fecha(archivo(x.primero.r)),'contra '+x.rival].filter(Boolean).map(esc).join(' ')}</small><small>Usada en ${x.partidos.size} ${x.partidos.size===1?'partido':'partidos'}</small><button type="button">Ver estreno</button></div>`).join('')||'<p class="nada">Todavía no hay camisetas guardadas en los partidos de este equipo.</p>'}</div>`);
+  d.querySelectorAll('.camiseta button').forEach((b,i)=>b.onclick=()=>ir(()=>abrirPartido(l[i].primero)));
+}
 function perfilEquipo(nombre){
   const t=clubesDe(filtrados()).find(t=>igual(t.name,nombre));
   if(!t){hoja(`<h2>${esc(nombre)}</h2><p class="nada">No hay partidos de este equipo con los filtros puestos.</p>`);return}
@@ -890,11 +923,13 @@ function perfilEquipo(nombre){
   const plantel=totales(t.historial.map(({m,lado})=>({...m,g:{...m.g,jug:m.g.jug.filter(p=>p.team===lado+1)}})));
   const dif=t.gf-t.gc;
   const d=hoja(`<div class="hero">${escudo(t.name,'grande')}<h2>${esc(t.name)}</h2></div>
+<div class="acc"><button type="button" class="ver-camisetas">Ver camisetas</button></div>
 ${linea(t.name)?'<h3>Evolución del escudo</h3>'+linea(t.name):''}
 ${cifras([[t.pj,'partidos'],[t.gf,'goles a favor'],[t.gc,'goles en contra'],[(dif>0?'+':'')+dif,'diferencia']])}${balance(t)}
 <h3>Plantel</h3><div class="grilla">${plantel.map(tarjetaJugador).join('')}</div>
 <h3>Sus partidos</h3><div class="historial"></div>`);
   historial(d,t.historial);
+  d.querySelector('.ver-camisetas').onclick=()=>ir(()=>camisetas(t.name));
 }
 function resumen(l){
   const goles=l.reduce((s,m)=>s+m.g.score[0]+m.g.score[1],0),gana=f=>l.filter(m=>f(m.g.score[0]-m.g.score[1])).length;
