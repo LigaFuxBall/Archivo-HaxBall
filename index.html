@@ -373,7 +373,15 @@ function ediciones(){
   e.value=v==='/'||n.includes(v)?v:'';
   $('#ediciones').replaceChildren(...[...new Set(archivos.map(edicionDe).filter(Boolean))].sort(orden).map(x=>new Option(x)));
 }
-async function bajar(r){if(locales[r])return locales[r];const x=await fetch(r.split('/').map(encodeURIComponent).join('/'));if(!x.ok)throw Error('no se encontró el archivo');return x.arrayBuffer()}
+async function bajar(r){
+  if(locales[r])return locales[r];
+  const ruta=r.split('/').map(encodeURIComponent).join('/');
+  let x=await fetch(ruta);
+  // si GitHub Pages todavía no lo publicó, se lee directo del repositorio
+  if(!x.ok&&repo)x=await fetch(`https://raw.githubusercontent.com/${repo}/HEAD/${ruta}`);
+  if(!x.ok)throw Error('no se encontró el archivo');
+  return x.arrayBuffer();
+}
 // GitHub solo acepta cambios con una llave que tenga permiso sobre el repositorio
 async function github(ruta,metodo,cuerpo){
   const x=await fetch(`https://api.github.com/repos/${repo}${ruta}`,{method:metodo||'GET',headers:{Authorization:'Bearer '+llave,Accept:'application/vnd.github+json'},body:cuerpo&&JSON.stringify(cuerpo)});
@@ -393,13 +401,13 @@ async function datos(r){
   return memoria[r]=j;
 }
 async function cargar(){
-  const mio=++turno,lista=[];let fallos=0;cargando=true;avance(.05);
+  const mio=++turno,lista=[],fallos=[],vacios=[];cargando=true;avance(.05);
   const n=[...new Set(archivos.map(torneoDe))].sort(),v=$('#torneo').value;
   $('#torneo').replaceChildren(new Option('Todas las ligas',''),...n.map(x=>new Option(x,x)));$('#torneo').value=n.includes(v)?v:'';
   $('#ligas').replaceChildren(...n.map(x=>new Option(x)));ediciones();
   for(const [i,r] of archivos.entries()){
     $('#msg').textContent=`Analizando ${i+1} de ${archivos.length}…`;
-    try{(await datos(r)).forEach((g,k)=>lista.push({r,k,g,eq:equipos(archivo(r))||['Rojo','Azul']}))}catch(e){fallos++}
+    try{const j=await datos(r);if(!j.length)vacios.push(archivo(r));j.forEach((g,k)=>lista.push({r,k,g,eq:equipos(archivo(r))||['Rojo','Azul']}))}catch(e){console.error(r,e);fallos.push(`${archivo(r)} (${e.message})`)}
     if(mio!==turno)return;
     partidos=lista;pintar();avance((i+1)/archivos.length);
   }
@@ -408,7 +416,7 @@ async function cargar(){
   const eqs=lista.flatMap(m=>m.eq),jug=lista.flatMap(m=>m.g.jug.map(p=>p.name));
   opciones('e1',eqs,'Cualquier equipo');opciones('e2',eqs,'Cualquier rival');
   for(const id of ['ju','gd','as'])opciones(id,jug,'Cualquier jugador');
-  $('#msg').textContent=fallos?`No se pudieron leer ${fallos} replays.`:archivos.length?'':'Todavía no hay partidos.';
+  $('#msg').textContent=[fallos.length&&`No se pudieron leer: ${fallos.join(', ')}.`,vacios.length&&`Sin partido jugado: ${vacios.join(', ')}.`].filter(Boolean).join(' ')||(archivos.length?'':'Todavía no hay partidos.');
   pintar();
 }
 // escudo: el logo del equipo o, si no hay, su inicial
@@ -927,6 +935,7 @@ $('#subir').onsubmit=async e=>{
   $('#msg').textContent='Subiendo…';
   try{
     const buf=await f.elements.replay.files[0].arrayBuffer();
+    if(!(await analizar(API,new Uint8Array(buf))).length)throw Error('ese replay no tiene ningún partido jugado');
     let bin='';new Uint8Array(buf).forEach(b=>bin+=String.fromCharCode(b));
     const x=await github(api(ruta),'PUT',{message:'Subir partido',content:btoa(bin)});
     locales[ruta]=buf;shas[ruta]=x.content.sha;archivos.unshift(ruta);
@@ -947,7 +956,7 @@ $('#file').onchange=async e=>{
   repo=REPO||(location.hostname.endsWith('github.io')?user+'/'+(carpeta&&!carpeta.includes('.')?carpeta:location.hostname):'');
   if(!repo){cargando=false;pintar();$('#msg').textContent='Subilo a GitHub Pages para ver el archivo. Mientras tanto podés probar un replay.';return}
   try{
-    const r=await fetch(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`);
+    const r=await fetch(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`,{cache:'no-store'});
     if(!r.ok)throw 0;
     const todo=(await r.json()).tree;leerEscudos(todo);
     const arbol=todo.filter(f=>/^partidos\/.+\.hbr2$/i.test(f.path));
