@@ -35,11 +35,17 @@ th{font-weight:600;color:var(--mut);font-size:.9rem}
 td:first-child,th:first-child{text-align:left}
 tr[data-n]{cursor:pointer}
 tr[data-n]:hover{background:var(--bg)}
+.logo{height:40px;width:40px;object-fit:contain;vertical-align:middle;margin:0 8px}
+.eq{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center;font-weight:600}
+#lista details{border-bottom:1px solid var(--line)}
+#lista summary{padding:14px 16px;font-weight:600;cursor:pointer}
+.previa{padding:0 16px 14px;text-align:center}
+#lista .previa button{display:inline-block;width:auto;background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 18px}
 canvas{width:100%;background:var(--ac);border-radius:6px}
 </style>
 </head>
 <body>
-<header><div><h1>Archivo HaxBall</h1></div><nav><button id="tp" class="on">Partidos</button><button id="tj">Jugadores</button></nav></header>
+<header><div><h1><img class="logo" src="logos/liga.png" alt="" onerror="this.remove()"><span>Archivo HaxBall</span></h1></div><nav><button id="tp" class="on">Partidos</button><button id="tj">Jugadores</button></nav></header>
 <main>
 <div class="filtros"><input id="q" type="search" placeholder="Buscar partido o jugador" aria-label="Buscar"><select id="torneo" aria-label="Torneo"></select></div>
 <p class="probar"><label>Probar un replay de tu compu: <input id="file" type="file" accept=".hbr2"></label></p>
@@ -55,11 +61,21 @@ canvas{width:100%;background:var(--ac);border-radius:6px}
 <script>
 // Si usás un dominio propio, escribí acá "usuario/repo"
 const REPO='';
+// Cambiá acá el nombre de la página
+const NOMBRE='Archivo HaxBall';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const API=abcHaxballAPI(window);
+document.title=$('h1').lastChild.textContent=NOMBRE;
+// "fecha - Equipo rojo vs Equipo azul.hbr2" -> nombres y logos/Equipo.png
+const equipos=t=>{const x=t.replace(/\.hbr2$/i,'').split(' - ').pop().split(' vs ');return x.length===2?x.map(e=>e.trim()):null};
+const logo=n=>`<img class="logo" src="logos/${encodeURIComponent(n)}.png" alt="" onerror="this.remove()">`;
 let archivos=[],vista='p';
-const titulo=r=>r.split('/').pop().replace(/\.hbr2$/i,'');
+const archivo=r=>r.split('/').pop().replace(/\.hbr2$/i,'');
+// el título se muestra sin la fecha
+const sinFecha=t=>t.replace(/\.hbr2$/i,'').replace(/^\d{1,4}[-_.]\d{1,2}[-_.]\d{1,4}[\s_-]*/,'');
+const titulo=r=>sinFecha(archivo(r));
+const fecha=t=>{const m=t.match(/^(\d{4})[-_.](\d{1,2})[-_.](\d{1,2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:''};
 const torneoDe=r=>r.split('/').length>2?r.split('/')[1]:'Sin torneo';
 const elegidos=()=>archivos.filter(r=>!$('#torneo').value||torneoDe(r)===$('#torneo').value);
 async function bajar(r){const x=await fetch(r.split('/').map(encodeURIComponent).join('/'));if(!x.ok)throw Error('no se encontró el archivo');return x.arrayBuffer()}
@@ -120,11 +136,21 @@ function lista(){
   const q=$('#q').value.toLowerCase(),l=elegidos().filter(r=>r.toLowerCase().includes(q));
   $('#msg').textContent=l.length?'':'No hay partidos.';
   $('#lista').replaceChildren(...l.map(r=>{
-    const b=document.createElement('button');b.textContent=titulo(r)+' ('+torneoDe(r)+')';
-    b.onclick=async()=>{
-      $('#msg').textContent='Analizando…';
-      try{abrir(await bajar(r),titulo(r))}catch(e){$('#msg').textContent='Error: '+e.message}
-    };return b;
+    const d=document.createElement('details'),n=document.createElement('summary'),c=document.createElement('div');
+    const eq=equipos(titulo(r));
+    n.textContent=eq?eq.join(' vs '):titulo(r);c.className='previa';d.append(n,c);
+    let cargado=false;
+    d.ontoggle=async()=>{
+      if(!d.open||cargado)return;cargado=true;c.textContent='Cargando resultado…';
+      try{
+        const j=await datos(r);
+        c.innerHTML=`<small>${fecha(archivo(r))}</small>`+(j.map(g=>`<div class="m"><span class="r">${g.score[0]}</span> - <span class="b">${g.score[1]}</span></div>`).join('')||'<p>Sin partido jugado.</p>')+'<button>Ver partido</button>';
+        c.querySelector('button').onclick=async()=>{
+          try{abrir(await bajar(r),archivo(r))}catch(e){$('#msg').textContent='Error: '+e.message}
+        };
+      }catch(e){cargado=false;c.textContent='No se pudo leer el replay.'}
+    };
+    return d;
   }));
 }
 function abrir(buf,titulo){
@@ -136,12 +162,14 @@ function abrir(buf,titulo){
   },50);
 }
 function mostrar(juegos,titulo){
+  const dia=fecha(titulo);titulo=sinFecha(titulo);
+  const eq=equipos(titulo);
   $('#stats').replaceChildren(...juegos.map((g,i)=>{
     const d=document.createElement('div');d.className='box';
     const pos=g.pos[0]+g.pos[1]||1,ter=g.tercios[0]+g.tercios[1]+g.tercios[2]||1,pc=(a,t)=>Math.round(100*a/t)+'%';
     const fila=(n,a,b)=>`<tr><td class="r">${a}</td><th>${n}</th><td class="b">${b}</td></tr>`;
     const suma=(k,t)=>g.jug.filter(p=>p.team===t).reduce((s,p)=>s+p[k],0);
-    d.innerHTML=`<div>${esc(titulo)}, partido ${i+1}</div><div class="m"><span class="r">${g.score[0]}</span> - <span class="b">${g.score[1]}</span></div>
+    d.innerHTML=`<div>${esc(titulo)}, partido ${i+1}</div><small>${dia}</small><div class="eq"><div class="r">${eq?logo(eq[0])+'<br>'+esc(eq[0]):'Rojo'}</div><div class="m"><span class="r">${g.score[0]}</span> - <span class="b">${g.score[1]}</span></div><div class="b">${eq?logo(eq[1])+'<br>'+esc(eq[1]):'Azul'}</div></div>
 <table>${fila('Posesión',pc(g.pos[0],pos),pc(g.pos[1],pos))}${[['Patadas','kicks'],['Pases','pases'],['Tiros al arco','tiros']].map(([n,k])=>fila(n,suma(k,1),suma(k,2))).join('')}</table>
 <p>Pelota por tercios: izquierda ${pc(g.tercios[0],ter)}, medio ${pc(g.tercios[1],ter)}, derecha ${pc(g.tercios[2],ter)}</p>
 <p>${g.goles.map(x=>`${x.min} ⚽ <span class="${x.team===1?'r':'b'}">${esc(x.autor)}</span>${x.contra?' (en contra)':''}${x.asist?', asistencia de '+esc(x.asist):''}`).join('<br>')}</p>
@@ -169,7 +197,7 @@ $('#file').onchange=async e=>{const f=e.target.files[0];if(f)abrir(await f.array
     if(!r.ok)throw 0;
     const arbol=(await r.json()).tree.filter(f=>/^partidos\/.+\.hbr2$/i.test(f.path));
     arbol.forEach(f=>shas[f.path]=f.sha);
-    archivos=arbol.map(f=>f.path).sort((a,b)=>titulo(b).localeCompare(titulo(a)));
+    archivos=arbol.map(f=>f.path).sort((a,b)=>archivo(b).localeCompare(archivo(a)));
     $('#torneo').replaceChildren(new Option('Todos los torneos',''),...[...new Set(archivos.map(torneoDe))].sort().map(t=>new Option(t,t)));
     lista();
     if(!archivos.length)$('#msg').textContent='Todavía no hay partidos.';
