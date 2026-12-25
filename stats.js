@@ -1,7 +1,7 @@
 function analizar(API,data){return new Promise((ok,mal)=>{try{
   const juegos=[];let g=null,r,toques=[],tiro=null;
   const fin=()=>{if(g&&g.ticks){g.jug=Object.values(g.map).sort((a,b)=>a.team-b.team);juegos.push(g)}g=null};
-  const nuevo=()=>{fin();const s=r.state.stadium;g={score:[0,0],pos:[0,0],tercios:[0,0,0],goles:[],map:{},ticks:0,w:s.width||420,h:s.height||200};toques=[];tiro=null};
+  const nuevo=()=>{fin();const s=r.state.stadium;g={score:[0,0],pos:[0,0],tercios:[0,0,0],goles:[],map:{},ticks:0,w:s.width||420,h:s.height||200};toques=[];tiro=null;g.inicio=r.getTime()};
   const jug=id=>{const p=r.state.players.find(p=>p.id===id);if(!p||!p.team.id)return null;
     return g.map[p.name+p.team.id]??={name:p.name,team:p.team.id,goles:0,asist:0,contra:0,kicks:0,pases:0,tiros:0,mapa:[]}};
   const toca=id=>{if(!g)return;const p=jug(id);if(!p||toques[0]===p)return;
