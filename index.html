@@ -342,7 +342,7 @@ button:active{transform:scale(.92)}
 <script src="https://cdn.jsdelivr.net/npm/json5@2.2.3/dist/index.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/node-haxball@2.3.1/src/api.js"></script>
-<script src="stats.js"></script>
+<script src="stats.js?v=2"></script>
 <script>
 // Si usás un dominio propio, escribí acá "usuario/repo"
 const REPO='';
@@ -393,7 +393,7 @@ const ordenar=()=>archivos.sort((a,b)=>archivo(b).localeCompare(archivo(a)));
 const panel=()=>{$('#admin').hidden=vista!=='a';$('#entrar').hidden=!!llave;$('#subir').hidden=!llave};
 async function datos(r){
   if(memoria[r])return memoria[r];
-  const k='hx3:'+r+':'+shas[r];
+  const k='hx4:'+r+':'+shas[r];
   try{const v=localStorage.getItem(k);if(v)return memoria[r]=JSON.parse(v)}catch(e){}
   const j=await analizar(API,new Uint8Array(await bajar(r)));
   // se guarda sin los mapas de calor para que ocupe poco

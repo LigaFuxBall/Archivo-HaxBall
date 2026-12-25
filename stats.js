@@ -35,6 +35,8 @@ function analizar(API,data){return new Promise((ok,mal)=>{try{
       if(g.ticks%15===0)for(const p of r.state.players)if(p.disc&&p.team.id){const j=jug(p.id);j.mapa.push([p.disc.pos.x,p.disc.pos.y])}
     }
   },{});
+  // si la grabación empezó con el partido ya puesto, onGameStart nunca llega
+  if(!g&&r.state.gameState)nuevo();
   // se reproduce a velocidad máxima (saltar de cuadro no dispara los eventos)
   r.onEnd=()=>{fin();r.destroy();ok(juegos)};
   r.setSpeed(1000);
