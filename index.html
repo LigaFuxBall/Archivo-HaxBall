@@ -485,7 +485,7 @@ function reproducir(buf,inicio,caja,goles,eq){
   parar();
   caja.className='video';caja.tabIndex=0;
   const bt=(a,t,n)=>`<button data-a="${a}" title="${n}" aria-label="${n}">${t}</button>`;
-  caja.innerHTML=`<div class="hud"><span class="r">${esc(eq[0])}</span><strong>0 : 0</strong><span class="b">${esc(eq[1])}</span></div><div class="aviso"></div><div class="lienzo"><canvas></canvas><div class="lupa">${bt('menos','−','Alejar')}${bt('todo','Ver todo','Ver toda la cancha')}${bt('mas','+','Acercar')}</div></div><div class="mandos"><div class="seguir" aria-label="Seguir a"></div><div class="ctl">${bt('play',ICO.pausa,'Pausar o seguir')}${bt('g-1',ICO.antes,'Gol anterior')}${bt('-10','-10','Atrás 10 segundos')}${bt('-3','-3','Atrás 3 segundos')}${bt('3','+3','Adelantar 3 segundos')}${bt('10','+10','Adelantar 10 segundos')}${bt('g1',ICO.despues,'Gol siguiente')}<input type="range" min="0" value="0" aria-label="Posición"><time class="reloj"></time>${bt('ini',ICO.inicio,'Desde el principio')}${bt('vel','1x','Velocidad')}${bt('full',ICO.full,'Pantalla completa')}</div></div>`;
+  caja.innerHTML=`<div class="hud"><span class="r">${esc(eq[0])}</span><strong>0 : 0</strong><span class="b">${esc(eq[1])}</span></div><div class="aviso"></div><div class="lienzo"><canvas></canvas><div class="lupa">${bt('menos','−','Alejar')}${bt('mas','+','Acercar')}</div></div><div class="mandos"><div class="seguir" aria-label="Seguir a"></div><div class="ctl">${bt('play',ICO.pausa,'Pausar o seguir')}${bt('g-1',ICO.antes,'Gol anterior')}${bt('-10','-10','Atrás 10 segundos')}${bt('-3','-3','Atrás 3 segundos')}${bt('3','+3','Adelantar 3 segundos')}${bt('10','+10','Adelantar 10 segundos')}${bt('g1',ICO.despues,'Gol siguiente')}<input type="range" min="0" value="0" aria-label="Posición"><time class="reloj"></time>${bt('ini',ICO.inicio,'Desde el principio')}${bt('vel','1x','Velocidad')}${bt('full',ICO.full,'Pantalla completa')}</div></div>`;
   const c=caja.querySelector('canvas'),x=c.getContext('2d'),boton=a=>caja.querySelector(`[data-a="${a}"]`),play=boton('play'),vel=boton('vel'),barra=caja.querySelector('input'),reloj=caja.querySelector('.reloj'),marcador=caja.querySelector('.hud strong'),aviso=caja.querySelector('.aviso');
   rep=API.Replay.read(new Uint8Array(buf),{},{});
   const r=rep;let v=1,andando=true,moviendo=false,estela=[];
@@ -516,8 +516,11 @@ function reproducir(buf,inicio,caja,goles,eq){
   const seguir=id=>{cam.sigue=cam.sigue===id?null:id;if(cam.sigue!==null&&cam.z<2)zoom(2.2/cam.z);marcar()};
   tira.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.s;if(k===''){cam.sigue=null;marcar()}else seguir(k==='bola'?k:+k)};
   boton('mas').onclick=()=>zoom(1.4);boton('menos').onclick=()=>zoom(1/1.4);
-  boton('todo').onclick=()=>{cam.sigue=null;zoom(1/cam.z);cam.x=cam.y=0;marcar()};
-  c.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),...punto(e))},{passive:false});
+  const verTodo=()=>{cam.sigue=null;zoom(1/cam.z);cam.x=cam.y=0;marcar()};
+  // la ruedita baja la página; el zoom es con Ctrl (o ⌘) + ruedita, y en pantalla completa con la ruedita sola
+  c.addEventListener('wheel',e=>{
+    if(!(e.ctrlKey||e.metaKey||document.fullscreenElement===caja||caja.classList.contains('full')))return;
+    e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),...punto(e))},{passive:false});
   const dedos=new Map();let movido=false;
   c.style.touchAction='pan-y';
   c.onpointerdown=e=>{if(!dedos.size)movido=false;dedos.set(e.pointerId,e);c.setPointerCapture(e.pointerId)};
@@ -554,7 +557,7 @@ function reproducir(buf,inicio,caja,goles,eq){
   };
   caja.onpointermove=caja.onpointerdown=caja.onfullscreenchange=despertar;
   caja.addEventListener('keydown',despertar);boton('full').addEventListener('click',despertar);
-  caja.onkeydown=e=>{const a={' ':'play',ArrowLeft:'-3',ArrowRight:'3',f:'full','+':'mas','-':'menos','0':'todo'}[e.key];if(a&&!(e.key===' '&&e.target.tagName==='BUTTON')){e.preventDefault();boton(a).onclick()}};
+  caja.onkeydown=e=>{const a={' ':'play',ArrowLeft:'-3',ArrowRight:'3',f:'full','+':'mas','-':'menos','0':'todo'}[e.key];if(a==='todo'){e.preventDefault();return verTodo()}if(a&&!(e.key===' '&&e.target.tagName==='BUTTON')){e.preventDefault();boton(a).onclick()}};
   vel.onclick=()=>{v=v===4?0.5:v*2;vel.textContent=v+'x';if(andando)r.setSpeed(v)};
   barra.oninput=()=>moviendo=true;
   barra.onchange=()=>{ir(+barra.value);moviendo=false};
