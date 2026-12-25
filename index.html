@@ -45,11 +45,20 @@ canvas{width:100%;background:var(--ac);border-radius:6px}
 </style>
 </head>
 <body>
-<header><div><h1><img class="logo" src="logos/liga.png" alt="" onerror="this.remove()"><span>Archivo HaxBall</span></h1></div><nav><button id="tp" class="on">Partidos</button><button id="tj">Jugadores</button></nav></header>
+<header><div><h1><img class="logo" src="logos/liga.png" alt="" onerror="this.remove()"><span>Archivo HaxBall</span></h1></div><nav><button id="tp" class="on">Partidos</button><button id="tj">Jugadores</button><button id="ta">Acceso</button></nav></header>
 <main>
-<div class="filtros"><input id="q" type="search" placeholder="Buscar partido o jugador" aria-label="Buscar"><select id="torneo" aria-label="Torneo"></select></div>
+<div class="filtros"><input id="q" type="search" placeholder="Buscar por equipo, liga, fecha o jugador" aria-label="Buscar"><select id="torneo" aria-label="Torneo"></select></div>
 <p class="probar"><label>Probar un replay de tu compu: <input id="file" type="file" accept=".hbr2"></label></p>
 <p id="msg">Cargando…</p>
+<div id="admin" class="box" hidden>
+<form id="entrar"><p>Pegá tu llave de GitHub. Queda guardada solo en este navegador.</p><input id="llave" type="password" placeholder="github_pat_…" required> <button>Entrar</button></form>
+<form id="subir" class="filtros">
+<input name="torneo" list="ligas" placeholder="Liga o torneo" required><datalist id="ligas"></datalist>
+<input name="fecha" type="date" required aria-label="Fecha">
+<input name="rojo" placeholder="Equipo rojo" required><input name="azul" placeholder="Equipo azul" required>
+<input name="replay" type="file" accept=".hbr2" required aria-label="Replay">
+<button>Subir partido</button><button type="button" id="salir">Cerrar sesión</button>
+</form></div>
 <div id="stats"></div>
 <div id="perfil"></div>
 <div id="lista"></div>
@@ -70,7 +79,9 @@ document.title=$('h1').lastChild.textContent=NOMBRE;
 // "fecha - Equipo rojo vs Equipo azul.hbr2" -> nombres y logos/Equipo.png
 const equipos=t=>{const x=t.replace(/\.hbr2$/i,'').split(' - ').pop().split(' vs ');return x.length===2?x.map(e=>e.trim()):null};
 const logo=n=>`<img class="logo" src="logos/${encodeURIComponent(n)}.png" alt="" onerror="this.remove()">`;
-let archivos=[],vista='p';
+let archivos=[],vista='p',repo='',llave='';
+const locales={};
+try{llave=localStorage.getItem('hx-llave')||''}catch(e){}
 const archivo=r=>r.split('/').pop().replace(/\.hbr2$/i,'');
 // el título se muestra sin la fecha
 const sinFecha=t=>t.replace(/\.hbr2$/i,'').replace(/^\d{1,4}[-_.]\d{1,2}[-_.]\d{1,4}[\s_-]*/,'');
@@ -78,7 +89,7 @@ const titulo=r=>sinFecha(archivo(r));
 const fecha=t=>{const m=t.match(/^(\d{4})[-_.](\d{1,2})[-_.](\d{1,2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:''};
 const torneoDe=r=>r.split('/').length>2?r.split('/')[1]:'Sin torneo';
 const elegidos=()=>archivos.filter(r=>!$('#torneo').value||torneoDe(r)===$('#torneo').value);
-async function bajar(r){const x=await fetch(r.split('/').map(encodeURIComponent).join('/'));if(!x.ok)throw Error('no se encontró el archivo');return x.arrayBuffer()}
+async function bajar(r){if(locales[r])return locales[r];const x=await fetch(r.split('/').map(encodeURIComponent).join('/'));if(!x.ok)throw Error('no se encontró el archivo');return x.arrayBuffer()}
 // analiza cada replay una sola vez y lo guarda en el navegador
 const memoria={};
 async function datos(r){
@@ -129,11 +140,26 @@ function perfil(t){
 <table><tr><th>Partido</th><th>Color</th><th>Rojo - Azul</th><th>Goles</th><th>Asist.</th></tr>${t.historial.map(h=>`<tr><td>${esc(titulo(h.r))} (${h.n+1})</td><td>${h.color}</td><td>${h.res}</td><td>${h.goles}</td><td>${h.asist}</td></tr>`).join('')}</table></div>`;
   scrollTo(0,0);
 }
+// GitHub solo acepta cambios con una llave que tenga permiso sobre el repositorio
+async function github(ruta,metodo,cuerpo){
+  const x=await fetch(`https://api.github.com/repos/${repo}${ruta}`,{method:metodo||'GET',headers:{Authorization:'Bearer '+llave,Accept:'application/vnd.github+json'},body:cuerpo&&JSON.stringify(cuerpo)});
+  if(!x.ok)throw Error(x.status===401?'la llave no es válida o venció':x.status===403||x.status===404?'la llave no tiene permiso sobre este repositorio':x.status===422?'ese partido ya existe':'GitHub respondió '+x.status);
+  return x.json();
+}
+const api=r=>'/contents/'+r.split('/').map(encodeURIComponent).join('/');
+function ligas(){
+  const t=$('#torneo'),v=t.value,n=[...new Set(archivos.map(torneoDe))].sort();
+  t.replaceChildren(new Option('Todas las ligas',''),...n.map(x=>new Option(x,x)));t.value=n.includes(v)?v:'';
+  $('#ligas').replaceChildren(...n.map(x=>new Option(x)));
+}
+function panel(){$('#admin').hidden=vista!=='a';$('#entrar').hidden=!!llave;$('#subir').hidden=!llave}
 function lista(){
+  $('#ta').classList.toggle('on',vista==='a');panel();
+  if(vista==='a'){turno++;$('#perfil').replaceChildren();$('#stats').replaceChildren();$('#lista').replaceChildren();$('#msg').textContent='';return}
   $('#tp').classList.toggle('on',vista==='p');$('#tj').classList.toggle('on',vista==='j');
   turno++;$('#perfil').replaceChildren();$('#stats').replaceChildren();
   if(vista==='j')return jugadores();
-  const q=$('#q').value.toLowerCase(),l=elegidos().filter(r=>r.toLowerCase().includes(q));
+  const q=$('#q').value.toLowerCase(),l=elegidos().filter(r=>(r+' '+fecha(archivo(r))).toLowerCase().includes(q));
   $('#msg').textContent=l.length?'':'No hay partidos.';
   $('#lista').replaceChildren(...l.map(r=>{
     const d=document.createElement('details'),n=document.createElement('summary'),c=document.createElement('div');
@@ -148,6 +174,16 @@ function lista(){
         c.querySelector('button').onclick=async()=>{
           try{abrir(await bajar(r),archivo(r))}catch(e){$('#msg').textContent='Error: '+e.message}
         };
+        if(llave){
+          const x=document.createElement('button');x.textContent='Borrar';x.style.marginLeft='8px';c.append(x);
+          x.onclick=async()=>{
+            if(x.textContent==='Borrar'){x.textContent='Tocá de nuevo para borrar';return}
+            try{
+              await github(api(r),'DELETE',{message:'Borrar partido',sha:shas[r]});
+              archivos=archivos.filter(a=>a!==r);ligas();lista();
+            }catch(e){$('#msg').textContent='No se pudo borrar: '+e.message}
+          };
+        }
       }catch(e){cargado=false;c.textContent='No se pudo leer el replay.'}
     };
     return d;
@@ -187,10 +223,37 @@ function mostrar(juegos,titulo){
 $('#q').oninput=$('#torneo').onchange=lista;
 $('#tp').onclick=()=>{vista='p';$('#q').value='';lista()};
 $('#tj').onclick=()=>{vista='j';$('#q').value='';lista()};
+$('#ta').onclick=()=>{vista='a';lista()};
+$('#entrar').onsubmit=async e=>{
+  e.preventDefault();llave=$('#llave').value.trim();
+  try{
+    const x=await github('');if(!x.permissions?.push)throw Error('esa llave no puede escribir en el repositorio');
+    try{localStorage.setItem('hx-llave',llave)}catch(err){}
+    $('#llave').value='';$('#msg').textContent='';
+  }catch(err){llave='';$('#msg').textContent='No pudiste entrar: '+err.message}
+  panel();
+};
+$('#salir').onclick=()=>{llave='';try{localStorage.removeItem('hx-llave')}catch(e){}panel()};
+$('#subir').onsubmit=async e=>{
+  e.preventDefault();
+  const f=e.target,limpio=n=>f.elements[n].value.replace(/[\\\/:*?"<>|#]/g,'').replace(/ - | vs /gi,' ').trim();
+  const [torneo,rojo,azul]=['torneo','rojo','azul'].map(limpio);
+  if(!torneo||!rojo||!azul){$('#msg').textContent='Completá la liga y los dos equipos.';return}
+  const ruta=`partidos/${torneo}/${f.elements.fecha.value} - ${rojo} vs ${azul}.hbr2`;
+  $('#msg').textContent='Subiendo…';
+  try{
+    const buf=await f.elements.replay.files[0].arrayBuffer();
+    let bin='';new Uint8Array(buf).forEach(b=>bin+=String.fromCharCode(b));
+    const x=await github(api(ruta),'PUT',{message:'Subir partido',content:btoa(bin)});
+    locales[ruta]=buf;shas[ruta]=x.content.sha;archivos.unshift(ruta);
+    archivos.sort((a,b)=>archivo(b).localeCompare(archivo(a)));ligas();f.reset();
+    $('#msg').textContent='Partido subido. Tus amigos lo van a ver en un par de minutos.';
+  }catch(err){$('#msg').textContent='No se pudo subir: '+err.message}
+};
 $('#file').onchange=async e=>{const f=e.target.files[0];if(f)abrir(await f.arrayBuffer(),f.name)};
 (async()=>{
   const user=location.hostname.split('.')[0],carpeta=location.pathname.split('/')[1];
-  const repo=REPO||(location.hostname.endsWith('github.io')?user+'/'+(carpeta&&!carpeta.includes('.')?carpeta:location.hostname):'');
+  repo=REPO||(location.hostname.endsWith('github.io')?user+'/'+(carpeta&&!carpeta.includes('.')?carpeta:location.hostname):'');
   if(!repo){$('#msg').textContent='Subilo a GitHub Pages para ver el archivo. Mientras tanto podés probar un replay.';return}
   try{
     const r=await fetch(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`);
@@ -198,7 +261,7 @@ $('#file').onchange=async e=>{const f=e.target.files[0];if(f)abrir(await f.array
     const arbol=(await r.json()).tree.filter(f=>/^partidos\/.+\.hbr2$/i.test(f.path));
     arbol.forEach(f=>shas[f.path]=f.sha);
     archivos=arbol.map(f=>f.path).sort((a,b)=>archivo(b).localeCompare(archivo(a)));
-    $('#torneo').replaceChildren(new Option('Todos los torneos',''),...[...new Set(archivos.map(torneoDe))].sort().map(t=>new Option(t,t)));
+    ligas();
     lista();
     if(!archivos.length)$('#msg').textContent='Todavía no hay partidos.';
   }catch(e){$('#msg').textContent='No pude leer la carpeta "partidos" del repositorio.'}
